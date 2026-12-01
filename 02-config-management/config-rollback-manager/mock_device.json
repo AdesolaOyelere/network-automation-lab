@@ -1,0 +1,7 @@
+{
+  "hostname": "branch-rtr-03",
+  "running_config": "hostname branch-rtr-03\ninterface GigabitEthernet0/1\n description Temporary guest LAN\n ip address 10.50.0.1 255.255.255.0\n ip helper-address 10.99.0.20\n no shutdown\nrouter ospf 30\n network 10.50.0.0 0.0.0.255 area 0\nend\n",
+  "snapshots": {
+    "pre-change": "hostname branch-rtr-03\ninterface GigabitEthernet0/1\n description User LAN\n ip address 10.40.0.1 255.255.255.0\n ip helper-address 10.99.0.10\n no shutdown\nrouter ospf 30\n network 10.40.0.0 0.0.0.255 area 0\nend\n"
+  }
+}
