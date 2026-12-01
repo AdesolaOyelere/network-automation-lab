@@ -13,8 +13,13 @@ The table below is generated from each project's `meta.json` (run
 | Project | Category | Status | Summary |
 |---|---|---|---|
 | [Bulk Command Runner](01-device-automation/bulk-command-runner/) | `01-device-automation` | ✅ | Runs one command across a device fleet via a mock transport, extracts a field with regex, and flags devices that drift from an expected baseline value. |
+| [ACL Diff Tool](02-config-management/acl-diff-tool/) | `02-config-management` | ✅ | Compare ordered ACL rule sets structurally and classify additions, removals, edits, and moves. |
+| [Config Linter](02-config-management/config-linter/) | `02-config-management` | ✅ | Statically inspect IOS-style configuration for duplicate addresses, missing descriptions, and unsafe interface settings. |
+| [Config Rollback Manager](02-config-management/config-rollback-manager/) | `02-config-management` | ✅ | Preview, apply, and verify configuration rollback against a deterministic mock device snapshot. |
 | [Config Template Renderer](02-config-management/config-template-renderer/) | `02-config-management` | ✅ | Render deterministic IOS-style device configurations from reusable text templates and validated structured JSON data. |
 | [Golden Config Drift Detector](02-config-management/golden-config-drift-detector/) | `02-config-management` | ✅ | Compare mocked device running configuration against a golden baseline and report normalized missing, unexpected, and changed configuration. |
+| [Multi-Vendor Config Normalizer](02-config-management/multi-vendor-config-normalizer/) | `02-config-management` | ✅ | Parse IOS, Junos, and EOS interface configuration into a shared normalized data model. |
+| [VLAN Consistency Checker](02-config-management/vlan-consistency-checker/) | `02-config-management` | ✅ | Audit VLAN definitions across a synthetic switch inventory and report missing and conflicting VLANs. |
 | [Subnet Calculator](03-ip-address-management/subnet-calculator/) | `03-ip-address-management` | ✅ | CIDR subnet math and a VLSM allocator that carves a supernet into subnets sized to host-count requirements without overlap, allocating largest-first to keep every block naturally aligned. |
 | [Config Intent Checker](04-network-validation-testing/config-intent-checker/) | `04-network-validation-testing` | ✅ | Parses hierarchical device config into a structured block model and checks declarative intents against it, with a specific pass/fail reason per check. |
 | [Reachability Matrix Tester](04-network-validation-testing/reachability-matrix-tester/) | `04-network-validation-testing` | ✅ | Tests a declared reachability intent matrix against actual ACL evaluation order, reporting violations (intent and policy disagree) and honestly flagging subnet-level queries a rule only partially covers. |
@@ -46,11 +51,11 @@ The table below is generated from each project's `meta.json` (run
 
 - ✅ `golden-config-drift-detector` — diff running config against a golden template, flag drift
 - ✅ `config-template-renderer` — templating engine for device configs from structured data
-- ⬜ `config-rollback-manager` — snapshot + rollback with a safe-apply diff preview
-- ⬜ `acl-diff-tool` — structural diff of ACL rule sets, order-aware
-- ⬜ `vlan-consistency-checker` — cross-device VLAN definition consistency audit
-- ⬜ `config-linter` — static checks for common config mistakes (dup IPs, missing descriptions)
-- ⬜ `multi-vendor-config-normalizer` — parse vendor-specific config into one normalized model
+- ✅ `config-rollback-manager` — snapshot + rollback with a safe-apply diff preview
+- ✅ `acl-diff-tool` — structural diff of ACL rule sets, order-aware
+- ✅ `vlan-consistency-checker` — cross-device VLAN definition consistency audit
+- ✅ `config-linter` — static checks for common config mistakes (dup IPs, missing descriptions)
+- ✅ `multi-vendor-config-normalizer` — parse vendor-specific config into one normalized model
 
 ### 03 · IP Address Management
 

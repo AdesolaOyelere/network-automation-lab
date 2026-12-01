@@ -1,0 +1,75 @@
+{
+  "devices": [
+    {
+      "vendor": "ios",
+      "hostname": "edge-ios-01",
+      "interfaces": [
+        {
+          "name": "GigabitEthernet0/0",
+          "description": "WAN uplink",
+          "enabled": true,
+          "ipv4": [
+            "198.51.100.14/30"
+          ]
+        },
+        {
+          "name": "GigabitEthernet0/1",
+          "description": "User LAN",
+          "enabled": false,
+          "ipv4": [
+            "10.80.0.1/24"
+          ]
+        }
+      ]
+    },
+    {
+      "vendor": "eos",
+      "hostname": "edge-eos-01",
+      "interfaces": [
+        {
+          "name": "Ethernet1",
+          "description": "WAN uplink",
+          "enabled": true,
+          "ipv4": [
+            "198.51.100.18/30"
+          ]
+        },
+        {
+          "name": "Ethernet2",
+          "description": "Server LAN",
+          "enabled": true,
+          "ipv4": [
+            "10.90.0.1/24"
+          ]
+        }
+      ]
+    },
+    {
+      "vendor": "junos",
+      "hostname": "edge-junos-01",
+      "interfaces": [
+        {
+          "name": "ge-0/0/0",
+          "description": "WAN uplink",
+          "enabled": true,
+          "ipv4": [
+            "198.51.100.22/30"
+          ]
+        },
+        {
+          "name": "ge-0/0/1",
+          "description": "Guest LAN",
+          "enabled": false,
+          "ipv4": [
+            "10.100.0.1/24"
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "devices": 3,
+    "interfaces": 6,
+    "addresses": 6
+  }
+}

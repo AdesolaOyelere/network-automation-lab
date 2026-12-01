@@ -1,0 +1,8 @@
+{
+  "title": "Multi-Vendor Config Normalizer",
+  "slug": "multi-vendor-config-normalizer",
+  "category": "02-config-management",
+  "status": "done",
+  "skills": ["multi-vendor-parsing", "normalization", "data-modeling", "python"],
+  "summary": "Parse IOS, Junos, and EOS interface configuration into a shared normalized data model."
+}

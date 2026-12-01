@@ -1,0 +1,14 @@
+[
+  {
+    "vendor": "ios",
+    "config": "hostname edge-ios-01\ninterface GigabitEthernet0/0\n description WAN uplink\n ip address 198.51.100.14 255.255.255.252\n no shutdown\ninterface GigabitEthernet0/1\n description User LAN\n ip address 10.80.0.1 255.255.255.0\n shutdown\n"
+  },
+  {
+    "vendor": "eos",
+    "config": "hostname edge-eos-01\ninterface Ethernet1\n description WAN uplink\n ip address 198.51.100.18 255.255.255.252\n no shutdown\ninterface Ethernet2\n description Server LAN\n ip address 10.90.0.1 255.255.255.0\n no shutdown\n"
+  },
+  {
+    "vendor": "junos",
+    "config": "set system host-name edge-junos-01\nset interfaces ge-0/0/0 description \"WAN uplink\"\nset interfaces ge-0/0/0 unit 0 family inet address 198.51.100.22/30\nset interfaces ge-0/0/1 description \"Guest LAN\"\nset interfaces ge-0/0/1 unit 0 family inet address 10.100.0.1/24\nset interfaces ge-0/0/1 disable\n"
+  }
+]
