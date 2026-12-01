@@ -1,0 +1,45 @@
+{
+  "passed": false,
+  "summary": {
+    "error": 3,
+    "warning": 1,
+    "info": 1
+  },
+  "findings": [
+    {
+      "rule": "insecure-http",
+      "severity": "error",
+      "line": 2,
+      "context": "global",
+      "message": "plaintext HTTP management is enabled"
+    },
+    {
+      "rule": "duplicate-ip",
+      "severity": "error",
+      "line": 12,
+      "context": "GigabitEthernet0/2",
+      "message": "address also used by GigabitEthernet0/1 on line 8"
+    },
+    {
+      "rule": "invalid-ip",
+      "severity": "error",
+      "line": 15,
+      "context": "GigabitEthernet0/3",
+      "message": "invalid IPv4 address or mask"
+    },
+    {
+      "rule": "missing-description",
+      "severity": "warning",
+      "line": 7,
+      "context": "GigabitEthernet0/1",
+      "message": "interface has no description"
+    },
+    {
+      "rule": "implicit-state",
+      "severity": "info",
+      "line": 10,
+      "context": "GigabitEthernet0/2",
+      "message": "interface relies on the platform default state"
+    }
+  ]
+}

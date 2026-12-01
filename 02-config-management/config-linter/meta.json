@@ -1,0 +1,8 @@
+{
+  "title": "Config Linter",
+  "slug": "config-linter",
+  "category": "02-config-management",
+  "status": "done",
+  "skills": ["static-analysis", "config-parsing", "ip-validation", "python"],
+  "summary": "Statically inspect IOS-style configuration for duplicate addresses, missing descriptions, and unsafe interface settings."
+}
