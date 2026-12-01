@@ -1,0 +1,18 @@
+{
+  "exhaustion_threshold": 0.8,
+  "scopes": [
+    {
+      "name": "users-east", "network": "10.40.0.0/24", "pool_start": "10.40.0.10", "pool_end": "10.40.0.20",
+      "exclusions": ["10.40.0.10"],
+      "active_leases": ["10.40.0.11", "10.40.0.12", "10.40.0.13", "10.40.0.14", "10.40.0.15", "10.40.0.16", "10.40.0.17", "10.40.0.18"]
+    },
+    {
+      "name": "guest-east", "network": "10.40.0.0/24", "pool_start": "10.40.0.18", "pool_end": "10.40.0.30",
+      "exclusions": ["10.40.0.5"], "active_leases": ["10.40.0.21", "10.40.0.22"]
+    },
+    {
+      "name": "voice-east", "network": "10.40.1.0/24", "pool_start": "10.40.1.10", "pool_end": "10.40.1.30",
+      "exclusions": [], "active_leases": ["10.40.1.10", "10.40.1.11", "10.40.1.11"]
+    }
+  ]
+}
