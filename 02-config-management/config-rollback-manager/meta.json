@@ -1,0 +1,8 @@
+{
+  "title": "Config Rollback Manager",
+  "slug": "config-rollback-manager",
+  "category": "02-config-management",
+  "status": "done",
+  "skills": ["rollback-safety", "unified-diff", "verification", "mock-device"],
+  "summary": "Preview, apply, and verify configuration rollback against a deterministic mock device snapshot."
+}
