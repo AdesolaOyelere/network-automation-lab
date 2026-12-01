@@ -1,0 +1,8 @@
+{
+  "title": "DHCP Scope Auditor",
+  "slug": "dhcp-scope-auditor",
+  "category": "03-ip-address-management",
+  "status": "done",
+  "skills": ["dhcp", "overlap-detection", "capacity-analysis", "python"],
+  "summary": "Detect overlapping DHCP pools, invalid exclusions, and address-exhaustion risk from synthetic lease data."
+}

@@ -1,0 +1,60 @@
+{
+  "healthy": false,
+  "threshold_percent": 80.0,
+  "summary": {
+    "pool_overlap": 1,
+    "exhaustion_risk": 1,
+    "invalid_exclusion": 1,
+    "duplicate_lease": 1
+  },
+  "scopes": [
+    {
+      "name": "users-east",
+      "network": "10.40.0.0/24",
+      "pool": "10.40.0.10-10.40.0.20",
+      "capacity": 10,
+      "active_leases": 8,
+      "utilization_percent": 80.0
+    },
+    {
+      "name": "guest-east",
+      "network": "10.40.0.0/24",
+      "pool": "10.40.0.18-10.40.0.30",
+      "capacity": 13,
+      "active_leases": 2,
+      "utilization_percent": 15.4
+    },
+    {
+      "name": "voice-east",
+      "network": "10.40.1.0/24",
+      "pool": "10.40.1.10-10.40.1.30",
+      "capacity": 21,
+      "active_leases": 2,
+      "utilization_percent": 9.5
+    }
+  ],
+  "findings": [
+    {
+      "type": "duplicate_lease",
+      "scope": "voice-east"
+    },
+    {
+      "type": "exhaustion_risk",
+      "scope": "users-east",
+      "utilization_percent": 80.0
+    },
+    {
+      "type": "invalid_exclusion",
+      "scope": "guest-east",
+      "address": "10.40.0.5"
+    },
+    {
+      "type": "pool_overlap",
+      "scopes": [
+        "users-east",
+        "guest-east"
+      ],
+      "range": "10.40.0.18-10.40.0.20"
+    }
+  ]
+}
