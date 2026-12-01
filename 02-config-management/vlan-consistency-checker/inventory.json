@@ -1,0 +1,7 @@
+{
+  "devices": [
+    {"hostname": "access-sw-01", "vlans": [{"id": 10, "name": "USERS"}, {"id": 20, "name": "VOICE"}, {"id": 30, "name": "SERVERS"}]},
+    {"hostname": "access-sw-02", "vlans": [{"id": 10, "name": "USERS"}, {"id": 20, "name": "IP-PHONES"}, {"id": 30, "name": "SERVERS"}, {"id": 999, "name": "LEGACY"}]},
+    {"hostname": "access-sw-03", "vlans": [{"id": 10, "name": "USERS"}, {"id": 30, "name": "SERVERS"}]}
+  ]
+}
