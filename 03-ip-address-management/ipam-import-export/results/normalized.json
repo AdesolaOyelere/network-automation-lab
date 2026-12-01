@@ -1,0 +1,26 @@
+[
+  {
+    "prefix": "10.60.0.0/24",
+    "status": "allocated",
+    "site": "branch-a",
+    "description": "User LAN"
+  },
+  {
+    "prefix": "10.60.1.0/25",
+    "status": "reserved",
+    "site": "branch-a",
+    "description": "Voice expansion"
+  },
+  {
+    "prefix": "10.60.2.0/24",
+    "status": "available",
+    "site": "branch-b",
+    "description": "Future user LAN"
+  },
+  {
+    "prefix": "2001:db8:60::/48",
+    "status": "allocated",
+    "site": "core",
+    "description": "Documentation IPv6 aggregate"
+  }
+]

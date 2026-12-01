@@ -1,0 +1,10 @@
+{
+  "records": 4,
+  "ipv4": 3,
+  "ipv6": 1,
+  "statuses": {
+    "allocated": 2,
+    "available": 1,
+    "reserved": 1
+  }
+}

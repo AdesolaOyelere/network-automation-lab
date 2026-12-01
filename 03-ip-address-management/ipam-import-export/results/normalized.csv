@@ -1,0 +1,5 @@
+prefix,status,site,description
+10.60.0.0/24,allocated,branch-a,User LAN
+10.60.1.0/25,reserved,branch-a,Voice expansion
+10.60.2.0/24,available,branch-b,Future user LAN
+2001:db8:60::/48,allocated,core,Documentation IPv6 aggregate

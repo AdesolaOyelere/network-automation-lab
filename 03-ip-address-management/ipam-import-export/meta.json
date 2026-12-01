@@ -1,0 +1,8 @@
+{
+  "title": "IPAM Import Export",
+  "slug": "ipam-import-export",
+  "category": "03-ip-address-management",
+  "status": "done",
+  "skills": ["ipam", "data-normalization", "csv-json-yaml", "validation"],
+  "summary": "Normalize IPAM records between CSV, JSON, and a constrained YAML representation with strict validation."
+}
