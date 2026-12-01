@@ -1,0 +1,43 @@
+{
+  "consistent": false,
+  "devices_checked": 3,
+  "summary": {
+    "missing": 1,
+    "name_mismatch": 1,
+    "unexpected": 1
+  },
+  "findings": [
+    {
+      "type": "name_mismatch",
+      "hostname": "access-sw-02",
+      "vlan_id": 20,
+      "expected": "VOICE",
+      "actual": "IP-PHONES"
+    },
+    {
+      "type": "unexpected",
+      "hostname": "access-sw-02",
+      "vlan_id": 999,
+      "actual": "LEGACY"
+    },
+    {
+      "type": "missing",
+      "hostname": "access-sw-03",
+      "vlan_id": 20,
+      "expected": "VOICE"
+    }
+  ],
+  "cross_device_conflicts": [
+    {
+      "vlan_id": 20,
+      "names": {
+        "IP-PHONES": [
+          "access-sw-02"
+        ],
+        "VOICE": [
+          "access-sw-01"
+        ]
+      }
+    }
+  ]
+}

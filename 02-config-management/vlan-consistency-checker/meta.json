@@ -1,0 +1,8 @@
+{
+  "title": "VLAN Consistency Checker",
+  "slug": "vlan-consistency-checker",
+  "category": "02-config-management",
+  "status": "done",
+  "skills": ["inventory-auditing", "vlan-consistency", "conflict-detection", "python"],
+  "summary": "Audit VLAN definitions across a synthetic switch inventory and report missing and conflicting VLANs."
+}
