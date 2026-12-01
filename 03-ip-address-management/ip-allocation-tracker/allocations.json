@@ -1,0 +1,10 @@
+{
+  "parent": "10.20.0.0/20",
+  "allocations": [
+    {"name": "users-a", "cidr": "10.20.0.0/23"},
+    {"name": "voice-a", "cidr": "10.20.2.0/24"},
+    {"name": "servers", "cidr": "10.20.4.0/23"},
+    {"name": "legacy-overlap", "cidr": "10.20.5.0/24"},
+    {"name": "guest", "cidr": "10.20.8.0/22"}
+  ]
+}
