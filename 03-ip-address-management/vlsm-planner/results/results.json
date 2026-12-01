@@ -1,0 +1,62 @@
+{
+  "parent": "10.30.0.0/21",
+  "reserved": [
+    "10.30.0.0/25",
+    "10.30.4.0/24"
+  ],
+  "allocations": [
+    {
+      "name": "campus-users",
+      "requested_hosts": 500,
+      "cidr": "10.30.2.0/23",
+      "usable_hosts": 510,
+      "first_host": "10.30.2.1",
+      "last_host": "10.30.3.254"
+    },
+    {
+      "name": "voice",
+      "requested_hosts": 220,
+      "cidr": "10.30.1.0/24",
+      "usable_hosts": 254,
+      "first_host": "10.30.1.1",
+      "last_host": "10.30.1.254"
+    },
+    {
+      "name": "wireless",
+      "requested_hosts": 120,
+      "cidr": "10.30.0.128/25",
+      "usable_hosts": 126,
+      "first_host": "10.30.0.129",
+      "last_host": "10.30.0.254"
+    },
+    {
+      "name": "network-management",
+      "requested_hosts": 50,
+      "cidr": "10.30.5.0/26",
+      "usable_hosts": 62,
+      "first_host": "10.30.5.1",
+      "last_host": "10.30.5.62"
+    },
+    {
+      "name": "point-to-point",
+      "requested_hosts": 2,
+      "cidr": "10.30.5.64/30",
+      "usable_hosts": 2,
+      "first_host": "10.30.5.65",
+      "last_host": "10.30.5.66"
+    }
+  ],
+  "free_blocks": [
+    "10.30.5.68/30",
+    "10.30.5.72/29",
+    "10.30.5.80/28",
+    "10.30.5.96/27",
+    "10.30.5.128/25",
+    "10.30.6.0/23"
+  ],
+  "summary": {
+    "requirements": 5,
+    "allocated_addresses": 964,
+    "free_addresses": 700
+  }
+}
