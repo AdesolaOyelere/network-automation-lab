@@ -20,7 +20,11 @@ The table below is generated from each project's `meta.json` (run
 | [Golden Config Drift Detector](02-config-management/golden-config-drift-detector/) | `02-config-management` | ✅ | Compare mocked device running configuration against a golden baseline and report normalized missing, unexpected, and changed configuration. |
 | [Multi-Vendor Config Normalizer](02-config-management/multi-vendor-config-normalizer/) | `02-config-management` | ✅ | Parse IOS, Junos, and EOS interface configuration into a shared normalized data model. |
 | [VLAN Consistency Checker](02-config-management/vlan-consistency-checker/) | `02-config-management` | ✅ | Audit VLAN definitions across a synthetic switch inventory and report missing and conflicting VLANs. |
+| [DHCP Scope Auditor](03-ip-address-management/dhcp-scope-auditor/) | `03-ip-address-management` | ✅ | Detect overlapping DHCP pools, invalid exclusions, and address-exhaustion risk from synthetic lease data. |
+| [IP Allocation Tracker](03-ip-address-management/ip-allocation-tracker/) | `03-ip-address-management` | ✅ | Track subnet allocations, detect overlaps, and identify aligned free address blocks inside a parent network. |
+| [IPAM Import Export](03-ip-address-management/ipam-import-export/) | `03-ip-address-management` | ✅ | Normalize IPAM records between CSV, JSON, and a constrained YAML representation with strict validation. |
 | [Subnet Calculator](03-ip-address-management/subnet-calculator/) | `03-ip-address-management` | ✅ | CIDR subnet math and a VLSM allocator that carves a supernet into subnets sized to host-count requirements without overlap, allocating largest-first to keep every block naturally aligned. |
+| [VLSM Planner](03-ip-address-management/vlsm-planner/) | `03-ip-address-management` | ✅ | Allocate aligned variable-length subnets from a parent network for named host-count requirements. |
 | [Config Intent Checker](04-network-validation-testing/config-intent-checker/) | `04-network-validation-testing` | ✅ | Parses hierarchical device config into a structured block model and checks declarative intents against it, with a specific pass/fail reason per check. |
 | [Reachability Matrix Tester](04-network-validation-testing/reachability-matrix-tester/) | `04-network-validation-testing` | ✅ | Tests a declared reachability intent matrix against actual ACL evaluation order, reporting violations (intent and policy disagree) and honestly flagging subnet-level queries a rule only partially covers. |
 | [ACL Rule Auditor](05-security-compliance/acl-rule-auditor/) | `05-security-compliance` | ✅ | Audit mocked device ACLs for overly permissive, shadowed, and unused rules using structural network and service matching. |
@@ -60,10 +64,10 @@ The table below is generated from each project's `meta.json` (run
 ### 03 · IP Address Management
 
 - ✅ `subnet-calculator` — CIDR/VLSM subnetting calculator with a supernet/host-count solver
-- ⬜ `ip-allocation-tracker` — track subnet allocations, detect overlaps, find free blocks
-- ⬜ `vlsm-planner` — allocate variable-length subnets to satisfy host-count requirements
-- ⬜ `dhcp-scope-auditor` — detect DHCP scope overlaps and exhaustion risk
-- ⬜ `ipam-import-export` — normalize IPAM data between CSV/JSON/YAML formats
+- ✅ `ip-allocation-tracker` — track subnet allocations, detect overlaps, find free blocks
+- ✅ `vlsm-planner` — allocate variable-length subnets to satisfy host-count requirements
+- ✅ `dhcp-scope-auditor` — detect DHCP scope overlaps and exhaustion risk
+- ✅ `ipam-import-export` — normalize IPAM data between CSV/JSON/YAML formats
 - ⬜ `dns-ptr-consistency-checker` — forward/reverse DNS consistency audit for a subnet
 - ⬜ `ip-conflict-scanner` — detect duplicate/conflicting static IP assignments from inventory
 
