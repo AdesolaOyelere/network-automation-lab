@@ -1,0 +1,8 @@
+{
+  "title": "IP Allocation Tracker",
+  "slug": "ip-allocation-tracker",
+  "category": "03-ip-address-management",
+  "status": "done",
+  "skills": ["ipam", "overlap-detection", "free-space-analysis", "python"],
+  "summary": "Track subnet allocations, detect overlaps, and identify aligned free address blocks inside a parent network."
+}

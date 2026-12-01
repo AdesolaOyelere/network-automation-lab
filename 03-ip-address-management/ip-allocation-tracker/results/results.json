@@ -1,0 +1,21 @@
+{
+  "parent": "10.20.0.0/20",
+  "allocations": 5,
+  "overlaps": [
+    {
+      "first": "servers",
+      "second": "legacy-overlap",
+      "intersection": "10.20.5.0/24"
+    }
+  ],
+  "free_blocks": [
+    "10.20.3.0/24",
+    "10.20.6.0/23",
+    "10.20.12.0/22"
+  ],
+  "summary": {
+    "overlap_pairs": 1,
+    "free_blocks": 3,
+    "free_addresses": 1792
+  }
+}
