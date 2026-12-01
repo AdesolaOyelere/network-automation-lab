@@ -1,0 +1,64 @@
+{
+  "in_sync": false,
+  "summary": {
+    "modified": 1,
+    "moved": 1,
+    "removed": 1,
+    "added": 1
+  },
+  "modified": [
+    {
+      "sequence": 10,
+      "before": {
+        "sequence": 10,
+        "action": "permit",
+        "protocol": "tcp",
+        "source": "10.10.0.0/16",
+        "destination": "192.0.2.10/32",
+        "port": "443"
+      },
+      "after": {
+        "sequence": 10,
+        "action": "permit",
+        "protocol": "tcp",
+        "source": "10.10.0.0/16",
+        "destination": "192.0.2.10/32",
+        "port": "8443"
+      }
+    }
+  ],
+  "moved": [
+    {
+      "from": 20,
+      "to": 25,
+      "rule": {
+        "sequence": 20,
+        "action": "permit",
+        "protocol": "udp",
+        "source": "10.20.0.0/16",
+        "destination": "192.0.2.53/32",
+        "port": "53"
+      }
+    }
+  ],
+  "removed": [
+    {
+      "sequence": 40,
+      "action": "permit",
+      "protocol": "icmp",
+      "source": "10.0.0.0/8",
+      "destination": "192.0.2.0/24",
+      "port": null
+    }
+  ],
+  "added": [
+    {
+      "sequence": 50,
+      "action": "permit",
+      "protocol": "tcp",
+      "source": "10.30.0.0/16",
+      "destination": "192.0.2.20/32",
+      "port": "22"
+    }
+  ]
+}
