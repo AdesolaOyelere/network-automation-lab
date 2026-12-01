@@ -1,0 +1,8 @@
+{
+  "title": "ACL Diff Tool",
+  "slug": "acl-diff-tool",
+  "category": "02-config-management",
+  "status": "done",
+  "skills": ["acl-parsing", "structural-diff", "order-awareness", "python"],
+  "summary": "Compare ordered ACL rule sets structurally and classify additions, removals, edits, and moves."
+}
