@@ -1,0 +1,8 @@
+{
+  "title": "VLSM Planner",
+  "slug": "vlsm-planner",
+  "category": "03-ip-address-management",
+  "status": "done",
+  "skills": ["vlsm", "capacity-planning", "reserved-space", "python"],
+  "summary": "Allocate aligned variable-length subnets from a parent network for named host-count requirements."
+}
