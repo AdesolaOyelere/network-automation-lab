@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from netops import __version__
 from netops.inventory import load_inventory
-from netops.models import ValidationError
-from netops.services import collect_configurations
+from netops.models import ValidationError, Vendor
+from netops.services import collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
 from netops.store import SnapshotStore
 from netops.transports import MockTransportFactory
 
@@ -37,6 +38,16 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--database", type=Path, default=Path("netops.db"))
     collect.add_argument("--json", action="store_true", dest="as_json")
     collect.set_defaults(handler=_config_collect)
+    normalize = config_commands.add_parser("normalize", help="normalize a stored configuration snapshot")
+    _add_analysis_arguments(normalize)
+    normalize.set_defaults(handler=_config_normalize)
+    lint = config_commands.add_parser("lint", help="lint a stored configuration snapshot")
+    _add_analysis_arguments(lint)
+    lint.set_defaults(handler=_config_lint)
+    drift = config_commands.add_parser("drift", help="compare a snapshot with a golden configuration")
+    _add_analysis_arguments(drift)
+    drift.add_argument("--golden", type=Path, required=True)
+    drift.set_defaults(handler=_config_drift)
 
     snapshots = commands.add_parser("snapshots", help="snapshot operations")
     snapshot_commands = snapshots.add_subparsers(dest="snapshot_command", required=True)
@@ -50,6 +61,14 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--database", type=Path, default=Path("netops.db"))
     show.add_argument("--json", action="store_true", dest="as_json")
     show.set_defaults(handler=_snapshots_show)
+
+    analyses = commands.add_parser("analyses", help="persisted analysis history")
+    analysis_commands = analyses.add_subparsers(dest="analysis_command", required=True)
+    analysis_list = analysis_commands.add_parser("list", help="list stored analyses")
+    analysis_list.add_argument("--database", type=Path, default=Path("netops.db"))
+    analysis_list.add_argument("--snapshot", type=int)
+    analysis_list.add_argument("--json", action="store_true", dest="as_json")
+    analysis_list.set_defaults(handler=_analyses_list)
     return parser
 
 
@@ -61,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValidationError as exc:
         _error(str(exc), as_json=getattr(args, "as_json", False))
         return 2
-    except OSError as exc:
+    except (OSError, sqlite3.Error) as exc:
         _error(str(exc), as_json=getattr(args, "as_json", False))
         return 1
 
@@ -97,6 +116,24 @@ def _config_collect(args: argparse.Namespace) -> int:
     return 1 if payload["failed"] else 0
 
 
+def _config_normalize(args: argparse.Namespace) -> int:
+    analysis = normalize_snapshot(SnapshotStore(args.database), args.snapshot, args.vendor)
+    _print_analysis(analysis.to_dict(), as_json=args.as_json)
+    return 0
+
+
+def _config_lint(args: argparse.Namespace) -> int:
+    analysis = lint_snapshot(SnapshotStore(args.database), args.snapshot, args.vendor)
+    _print_analysis(analysis.to_dict(), as_json=args.as_json)
+    return 0 if analysis.passed else 1
+
+
+def _config_drift(args: argparse.Namespace) -> int:
+    analysis = drift_snapshot(SnapshotStore(args.database), args.snapshot, args.golden, args.vendor)
+    _print_analysis(analysis.to_dict(), as_json=args.as_json)
+    return 0 if analysis.passed else 1
+
+
 def _snapshots_list(args: argparse.Namespace) -> int:
     snapshots = SnapshotStore(args.database).list(hostname=args.device)
     payload = {"count": len(snapshots), "snapshots": [snapshot.to_dict() for snapshot in snapshots]}
@@ -120,6 +157,45 @@ def _snapshots_show(args: argparse.Namespace) -> int:
     else:
         print(snapshot.config, end="" if snapshot.config.endswith("\n") else "\n")
     return 0
+
+
+def _analyses_list(args: argparse.Namespace) -> int:
+    analyses = SnapshotStore(args.database).list_analyses(snapshot_id=args.snapshot)
+    payload = {"count": len(analyses), "analyses": [analysis.to_dict() for analysis in analyses]}
+    if args.as_json:
+        _json(payload)
+    elif analyses:
+        for analysis in analyses:
+            status = "PASS" if analysis.passed else "FAIL"
+            print(
+                f"{analysis.id:>4}  snapshot {analysis.snapshot_id:<6} "
+                f"{analysis.kind:<10} {status}  {analysis.created_at}"
+            )
+    else:
+        print("no analyses")
+    return 0
+
+
+def _add_analysis_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--snapshot", type=int, required=True)
+    parser.add_argument("--database", type=Path, default=Path("netops.db"))
+    parser.add_argument("--vendor", choices=[vendor.value for vendor in Vendor],
+                        help="override vendor metadata for snapshots created before schema v2")
+    parser.add_argument("--json", action="store_true", dest="as_json")
+
+
+def _print_analysis(payload: dict, *, as_json: bool) -> None:
+    if as_json:
+        _json(payload)
+        return
+    result = payload["result"]
+    status = "PASS" if payload["passed"] else "FAIL"
+    print(f"analysis {payload['id']}: {payload['kind']} {status}")
+    for key, value in result["summary"].items():
+        print(f"  {key}: {value}")
+    for finding in result["findings"]:
+        location = f" line {finding['line']}" if finding["line"] else ""
+        print(f"  [{finding['severity']}] {finding['rule']} {finding['context']}{location}: {finding['message']}")
 
 
 def _json(payload: dict) -> None:

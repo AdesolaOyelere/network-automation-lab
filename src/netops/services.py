@@ -1,7 +1,10 @@
 """Application services coordinating domain, transport, and persistence layers."""
 
-from netops.models import CollectionResult, Inventory
-from netops.store import SnapshotStore
+from pathlib import Path
+
+from netops.config import compare_configs, lint_config, normalize_config
+from netops.models import AnalysisResult, CollectionResult, Inventory, ValidationError, Vendor
+from netops.store import Snapshot, SnapshotStore, StoredAnalysis
 from netops.transports.base import TransportError, TransportFactory
 
 
@@ -14,8 +17,61 @@ def collect_configurations(
     for device in inventory.devices:
         try:
             config = factory.create(device).get_running_config()
-            snapshot = store.save(device.hostname, config)
+            snapshot = store.save(
+                device.hostname,
+                config,
+                vendor=device.vendor.value,
+                platform=device.platform,
+            )
             results.append(CollectionResult(device.hostname, True, snapshot.id, snapshot.config_sha256))
         except (TransportError, OSError, ValueError) as exc:
             results.append(CollectionResult(device.hostname, False, error=str(exc)))
     return results
+
+
+def normalize_snapshot(store: SnapshotStore, snapshot_id: int, vendor: str | None = None) -> StoredAnalysis:
+    snapshot, selected = _snapshot_and_vendor(store, snapshot_id, vendor)
+    normalized = normalize_config(selected, snapshot.config)
+    summary = {
+        "interfaces": len(normalized["interfaces"]),
+        "ipv4_addresses": sum(len(interface["ipv4"]) for interface in normalized["interfaces"]),
+    }
+    result = AnalysisResult("normalize", True, summary, data={"normalized": normalized})
+    return _save_analysis(store, snapshot, result)
+
+
+def lint_snapshot(store: SnapshotStore, snapshot_id: int, vendor: str | None = None) -> StoredAnalysis:
+    snapshot, selected = _snapshot_and_vendor(store, snapshot_id, vendor)
+    return _save_analysis(store, snapshot, lint_config(selected, snapshot.config))
+
+
+def drift_snapshot(
+    store: SnapshotStore,
+    snapshot_id: int,
+    golden_path: str | Path,
+    vendor: str | None = None,
+) -> StoredAnalysis:
+    snapshot, selected = _snapshot_and_vendor(store, snapshot_id, vendor)
+    try:
+        golden = Path(golden_path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValidationError(f"cannot read golden configuration: {exc}") from exc
+    return _save_analysis(store, snapshot, compare_configs(selected, golden, snapshot.config))
+
+
+def _snapshot_and_vendor(store: SnapshotStore, snapshot_id: int, vendor: str | None) -> tuple[Snapshot, Vendor]:
+    snapshot = store.get(snapshot_id)
+    if snapshot is None:
+        raise ValidationError(f"snapshot {snapshot_id} not found")
+    value = vendor or snapshot.vendor
+    if not value:
+        raise ValidationError("snapshot has no vendor metadata; provide --vendor")
+    try:
+        selected = Vendor(value.lower())
+    except ValueError as exc:
+        raise ValidationError(f"unsupported vendor: {value}") from exc
+    return snapshot, selected
+
+
+def _save_analysis(store: SnapshotStore, snapshot: Snapshot, result: AnalysisResult) -> StoredAnalysis:
+    return store.save_analysis(snapshot.id, result.kind, result.passed, result.to_dict())

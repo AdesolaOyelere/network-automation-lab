@@ -1,4 +1,5 @@
 import hashlib
+import sqlite3
 
 import pytest
 
@@ -19,3 +20,21 @@ def test_save_list_filter_and_get_snapshot(tmp_path):
 def test_empty_configuration_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="empty"):
         SnapshotStore(tmp_path / "netops.db").save("r1", "  \n")
+
+
+def test_migrates_existing_snapshot_database_and_persists_analysis(tmp_path):
+    database = tmp_path / "legacy.db"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, hostname TEXT NOT NULL,
+                captured_at TEXT NOT NULL, config_sha256 TEXT NOT NULL, config TEXT NOT NULL
+            )"""
+        )
+    store = SnapshotStore(database)
+    snapshot = store.save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    analysis = store.save_analysis(snapshot.id, "lint", True, {"passed": True})
+    assert store.get(snapshot.id).vendor == "ios"
+    assert store.list_analyses(snapshot_id=snapshot.id) == [analysis]
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
