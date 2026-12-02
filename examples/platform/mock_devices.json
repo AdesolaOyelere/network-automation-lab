@@ -1,0 +1,6 @@
+{
+  "configs": {
+    "branch-rtr-01": "hostname branch-rtr-01\ninterface GigabitEthernet0/0\n description WAN uplink\n ip address 198.51.100.2 255.255.255.252\n no shutdown\nend\n",
+    "campus-sw-01": "hostname campus-sw-01\ninterface Ethernet1\n description Core uplink\n switchport mode trunk\n no shutdown\nend\n"
+  }
+}

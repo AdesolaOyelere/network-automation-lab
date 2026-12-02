@@ -20,6 +20,9 @@ jobs:
       - name: Lint
         run: uvx ruff check .
 
+      - name: Test unified NetOps platform
+        run: uv run python -m pytest tests/platform
+
       # Each project is self-contained and may reuse common module names
       # (transport.py, config.py, a tests/ package), so tests run isolated per
       # project rather than in one shared collection.

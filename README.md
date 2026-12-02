@@ -1,14 +1,47 @@
-# Network Automation Lab
+# NetOps Platform and Network Automation Lab
 
-A working portfolio of network automation, administration, and tooling — plus the
-Python that supports it. Everything here is original, open source, and reproducible.
+An offline-first network operations CLI backed by a tested catalog of network
+automation components. Everything here is original, open source, and reproducible.
 
-I build the scripts, validators, and CLIs that keep a network manageable: config
-automation and drift detection, IP address management, compliance auditing, topology
-discovery, monitoring/log parsing, and the tooling that ties it together.
+The repository now has two deliberate layers:
+
+- **`netops` platform:** an installable CLI and shared Python package for inventory,
+  device transports, configuration collection, snapshots, validation, and reporting.
+- **Automation catalog:** 24 self-contained, tested implementations that preserve the
+  algorithms and engineering patterns from which the platform is being consolidated.
 
 **Author:** Adesola Oyelere
 **License:** MIT · **Language:** Python 3.11+
+
+---
+
+## NetOps platform
+
+The first production-shaped workflow validates inventory, collects configurations
+through a transport contract, and stores immutable snapshots in SQLite:
+
+```bash
+uv sync
+
+uv run netops inventory validate examples/platform/inventory.yaml
+
+uv run netops config collect \
+  --inventory examples/platform/inventory.yaml \
+  --mock-fixture examples/platform/mock_devices.json \
+  --database netops.db
+
+uv run netops snapshots list --database netops.db
+uv run netops snapshots show 1 --database netops.db
+```
+
+Add `--json` to any operation for machine-readable output. The current transport is
+an explicit deterministic mock, keeping CI and evaluation fully offline; real device
+adapters can implement the same small interface without changing collection or
+persistence logic.
+
+Platform code lives under [`src/netops/`](src/netops/), its focused tests under
+[`tests/platform/`](tests/platform/), and the architecture is documented in
+[`docs/platform.md`](docs/platform.md).
 
 ---
 
@@ -27,11 +60,11 @@ discovery, monitoring/log parsing, and the tooling that ties it together.
 | Protocol & routing analysis | [`09-protocol-analysis/`](09-protocol-analysis/) |
 | Tooling, CLIs & mini-apps | [`10-tooling/`](10-tooling/) |
 
-The full roadmap of projects lives in [`PROJECTS.md`](PROJECTS.md).
+The completed project catalog lives in [`PROJECTS.md`](PROJECTS.md).
 
 ---
 
-## How this repo is built
+## Automation catalog
 
 Every project is self-contained and follows the same shape:
 
@@ -61,21 +94,23 @@ Design rules that keep the portfolio consistent:
 
 ---
 
-## Quick start
+## Development
 
 ```bash
 git clone https://github.com/AdesolaOyelere/network-automation-lab
 cd network-automation-lab
 
-# dev tooling (ruff + pytest) via uv
+# install the platform and development tooling
 uv sync
 
-# run any project's tests
-cd 01-device-automation/<project>
-python -m pytest
+# platform tests
+uv run pytest tests/platform
+
+# lint the entire repository
+uv run ruff check .
 ```
 
-Every project runs fully offline against its committed mock device/data by default.
+Every platform and catalog test runs fully offline against committed synthetic data.
 
 ---
 
