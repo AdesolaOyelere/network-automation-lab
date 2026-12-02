@@ -1,0 +1,13 @@
+devices:
+  - hostname: branch-rtr-01
+    address: 192.0.2.11
+    vendor: ios
+    platform: iosxe
+    groups: [branches, routers]
+    tags: [production, london]
+  - hostname: campus-sw-01
+    address: 192.0.2.21
+    vendor: eos
+    platform: veos
+    groups: [campus, switches]
+    tags: [production, london]

@@ -26,3 +26,4 @@ Thumbs.db
 # Local scratch
 scratch/
 *.local
+*.db

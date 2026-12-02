@@ -1,0 +1,125 @@
+"""Validated domain models shared across NetOps services."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from ipaddress import IPv4Address, IPv6Address, ip_address
+from typing import Any
+
+
+class ValidationError(ValueError):
+    """Raised when external data cannot form a valid domain model."""
+
+
+class Vendor(StrEnum):
+    IOS = "ios"
+    EOS = "eos"
+    JUNOS = "junos"
+
+
+@dataclass(frozen=True)
+class Device:
+    hostname: str
+    address: IPv4Address | IPv6Address
+    vendor: Vendor
+    platform: str
+    groups: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], *, index: int) -> Device:
+        if not isinstance(data, dict):
+            raise ValidationError(f"device {index}: entry must be an object")
+        required = {"hostname", "address", "vendor", "platform"}
+        allowed = required | {"groups", "tags"}
+        missing = required - data.keys()
+        unknown = data.keys() - allowed
+        if missing:
+            raise ValidationError(f"device {index}: missing fields: {', '.join(sorted(missing))}")
+        if unknown:
+            raise ValidationError(f"device {index}: unknown fields: {', '.join(sorted(unknown))}")
+        hostname = str(data["hostname"]).strip().lower()
+        if not hostname or any(character.isspace() for character in hostname):
+            raise ValidationError(f"device {index}: invalid hostname")
+        try:
+            address = ip_address(data["address"])
+        except ValueError as exc:
+            raise ValidationError(f"device {index}: invalid management address") from exc
+        try:
+            vendor = Vendor(str(data["vendor"]).lower())
+        except ValueError as exc:
+            choices = ", ".join(item.value for item in Vendor)
+            raise ValidationError(f"device {index}: vendor must be one of: {choices}") from exc
+        platform = str(data["platform"]).strip().lower()
+        if not platform:
+            raise ValidationError(f"device {index}: platform cannot be empty")
+        return cls(
+            hostname=hostname,
+            address=address,
+            vendor=vendor,
+            platform=platform,
+            groups=_string_tuple(data.get("groups", []), index=index, field_name="groups"),
+            tags=_string_tuple(data.get("tags", []), index=index, field_name="tags"),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "hostname": self.hostname,
+            "address": str(self.address),
+            "vendor": self.vendor.value,
+            "platform": self.platform,
+            "groups": list(self.groups),
+            "tags": list(self.tags),
+        }
+
+
+@dataclass(frozen=True)
+class Inventory:
+    devices: tuple[Device, ...]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Inventory:
+        if not isinstance(data, dict) or set(data) != {"devices"}:
+            raise ValidationError("inventory root must contain only a devices list")
+        raw_devices = data["devices"]
+        if not isinstance(raw_devices, list) or not raw_devices:
+            raise ValidationError("inventory devices must be a non-empty list")
+        devices = tuple(Device.from_dict(item, index=index) for index, item in enumerate(raw_devices, 1))
+        hostnames = [device.hostname for device in devices]
+        addresses = [device.address for device in devices]
+        if len(hostnames) != len(set(hostnames)):
+            raise ValidationError("inventory hostnames must be unique")
+        if len(addresses) != len(set(addresses)):
+            raise ValidationError("inventory management addresses must be unique")
+        return cls(devices)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"devices": [device.to_dict() for device in self.devices]}
+
+
+@dataclass(frozen=True)
+class CollectionResult:
+    hostname: str
+    success: bool
+    snapshot_id: int | None = None
+    config_sha256: str | None = None
+    error: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "hostname": self.hostname,
+            "success": self.success,
+            "snapshot_id": self.snapshot_id,
+            "config_sha256": self.config_sha256,
+            "error": self.error,
+            "metadata": self.metadata,
+        }
+
+
+def _string_tuple(value: Any, *, index: int, field_name: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+        raise ValidationError(f"device {index}: {field_name} must be a list of non-empty strings")
+    normalized = tuple(dict.fromkeys(item.strip().lower() for item in value))
+    return normalized
