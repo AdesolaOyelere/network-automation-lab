@@ -1,0 +1,8 @@
+{
+  "title": "DNS PTR Consistency Checker",
+  "slug": "dns-ptr-consistency-checker",
+  "category": "03-ip-address-management",
+  "status": "done",
+  "skills": ["dns", "reverse-dns", "consistency-auditing", "python"],
+  "summary": "Audit synthetic forward and reverse DNS records for missing, orphaned, ambiguous, and mismatched mappings inside a subnet."
+}
