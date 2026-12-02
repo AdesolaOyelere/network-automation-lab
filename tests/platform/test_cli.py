@@ -31,3 +31,25 @@ def test_invalid_inventory_returns_machine_readable_error(tmp_path, capsys):
     path.write_text("devices: []\n")
     assert main(["inventory", "validate", str(path), "--json"]) == 2
     assert "error" in json.loads(capsys.readouterr().err)
+
+
+def test_analysis_cli_persists_results_and_uses_finding_exit_codes(tmp_path, capsys):
+    inventory, fixture = write_inputs(tmp_path)
+    database = tmp_path / "netops.db"
+    assert main(["config", "collect", "--inventory", str(inventory), "--mock-fixture", str(fixture),
+                 "--database", str(database), "--json"]) == 0
+    snapshot_id = json.loads(capsys.readouterr().out)["results"][0]["snapshot_id"]
+    assert main(["config", "normalize", "--snapshot", str(snapshot_id),
+                 "--database", str(database), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["kind"] == "normalize"
+    assert main(["config", "lint", "--snapshot", str(snapshot_id),
+                 "--database", str(database), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["result"]["summary"]["warning"] == 0
+    golden = tmp_path / "golden.cfg"
+    golden.write_text("hostname r1\ninterface Gi0/1\n description LAN\n")
+    assert main(["config", "drift", "--snapshot", str(snapshot_id), "--golden", str(golden),
+                 "--database", str(database), "--json"]) == 1
+    assert not json.loads(capsys.readouterr().out)["passed"]
+    assert main(["analyses", "list", "--snapshot", str(snapshot_id),
+                 "--database", str(database), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["count"] == 3

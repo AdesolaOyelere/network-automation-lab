@@ -1,0 +1,100 @@
+"""Context-aware configuration drift detection for IOS, EOS, and Junos."""
+
+from dataclasses import dataclass
+
+from netops.models import AnalysisResult, Finding, Severity, ValidationError, Vendor
+
+VOLATILE_PREFIXES = ("! Last configuration change", "Building configuration", "Current configuration")
+SECTION_PREFIXES = ("interface ", "router ", "line ", "ip access-list ")
+
+
+@dataclass(frozen=True)
+class Statement:
+    context: str
+    command: str
+    key: str
+
+
+def compare_configs(vendor: str | Vendor, golden: str, running: str) -> AnalysisResult:
+    selected = vendor.value if isinstance(vendor, Vendor) else vendor.lower()
+    if selected not in {item.value for item in Vendor}:
+        raise ValidationError(f"unsupported vendor: {vendor}")
+    expected = _statements(selected, golden)
+    actual = _statements(selected, running)
+    expected_by_key = {(item.context, item.key): item for item in expected}
+    actual_by_key = {(item.context, item.key): item for item in actual}
+    findings = []
+    for identity in sorted(expected_by_key.keys() & actual_by_key.keys()):
+        before, after = expected_by_key[identity], actual_by_key[identity]
+        if before.command != after.command:
+            findings.append(Finding("config-changed", Severity.ERROR,
+                                    "configuration value differs from golden baseline", before.context,
+                                    details={"expected": before.command, "actual": after.command}))
+    for identity in sorted(expected_by_key.keys() - actual_by_key.keys()):
+        item = expected_by_key[identity]
+        findings.append(Finding("config-missing", Severity.ERROR,
+                                "golden configuration statement is missing", item.context,
+                                details={"command": item.command}))
+    for identity in sorted(actual_by_key.keys() - expected_by_key.keys()):
+        item = actual_by_key[identity]
+        findings.append(Finding("config-unexpected", Severity.WARNING,
+                                "running configuration contains an unexpected statement", item.context,
+                                details={"command": item.command}))
+    summary = {rule: sum(item.rule == rule for item in findings)
+               for rule in ("config-changed", "config-missing", "config-unexpected")}
+    return AnalysisResult("drift", not findings, summary, tuple(findings))
+
+
+def _statements(vendor: str, config: str) -> list[Statement]:
+    if vendor == Vendor.JUNOS.value:
+        commands = sorted({" ".join(line.split()) for line in config.splitlines()
+                           if line.strip().startswith("set ")})
+        return [Statement(_junos_context(command), command, _junos_key(command)) for command in commands]
+    statements = []
+    context = "global"
+    seen = set()
+    for raw in config.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped == "!" or stripped.startswith(VOLATILE_PREFIXES):
+            continue
+        indented = raw[:1].isspace()
+        if not indented:
+            context = stripped if stripped.startswith(SECTION_PREFIXES) else "global"
+        statement_context = context if indented else "global"
+        statement = Statement(statement_context, stripped, _ios_key(statement_context, stripped))
+        identity = (statement.context, statement.command)
+        if identity not in seen:
+            statements.append(statement)
+            seen.add(identity)
+    return statements
+
+
+def _ios_key(context: str, command: str) -> str:
+    words = command.split()
+    if context.startswith("interface "):
+        if words[:1] == ["description"]:
+            return "description"
+        if command in {"shutdown", "no shutdown"}:
+            return "admin-state"
+    if words[:1] == ["hostname"]:
+        return "hostname"
+    if words[:1] == ["router-id"]:
+        return "router-id"
+    return command
+
+
+def _junos_context(command: str) -> str:
+    words = command.split()
+    return f"interface {words[2]}" if words[:2] == ["set", "interfaces"] and len(words) > 2 else "global"
+
+
+def _junos_key(command: str) -> str:
+    words = command.split()
+    if words[:3] == ["set", "system", "host-name"]:
+        return "hostname"
+    if len(words) > 3 and words[:2] == ["set", "interfaces"]:
+        if words[3:4] == ["description"]:
+            return f"interface {words[2]} description"
+        if words[3:] in (["disable"], ["enable"]):
+            return f"interface {words[2]} admin-state"
+    return command

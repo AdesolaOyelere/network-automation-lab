@@ -18,6 +18,12 @@ class Vendor(StrEnum):
     JUNOS = "junos"
 
 
+class Severity(StrEnum):
+    ERROR = "error"
+    WARNING = "warning"
+    INFO = "info"
+
+
 @dataclass(frozen=True)
 class Device:
     hostname: str
@@ -115,6 +121,44 @@ class CollectionResult:
             "config_sha256": self.config_sha256,
             "error": self.error,
             "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True)
+class Finding:
+    rule: str
+    severity: Severity
+    message: str
+    context: str = "global"
+    line: int | None = None
+    details: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "rule": self.rule,
+            "severity": self.severity.value,
+            "message": self.message,
+            "context": self.context,
+            "line": self.line,
+            "details": self.details,
+        }
+
+
+@dataclass(frozen=True)
+class AnalysisResult:
+    kind: str
+    passed: bool
+    summary: dict[str, int]
+    findings: tuple[Finding, ...] = ()
+    data: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "passed": self.passed,
+            "summary": self.summary,
+            "findings": [finding.to_dict() for finding in self.findings],
+            "data": self.data,
         }
 
 

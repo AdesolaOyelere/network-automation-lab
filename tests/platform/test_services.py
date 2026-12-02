@@ -1,7 +1,7 @@
 import json
 
 from netops.models import Inventory
-from netops.services import collect_configurations
+from netops.services import collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
 from netops.store import SnapshotStore
 from netops.transports import MockTransportFactory
 
@@ -18,3 +18,20 @@ def test_collection_isolates_device_failure_and_persists_success(tmp_path):
     assert [result.success for result in results] == [True, False]
     assert results[1].error == "timeout"
     assert [snapshot.hostname for snapshot in store.list()] == ["r1"]
+
+
+def test_snapshot_analysis_services_persist_results(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    snapshot = store.save("r1", "hostname r1\ninterface Gi0/1\n no shutdown\n",
+                          vendor="ios", platform="iosxe")
+    golden = tmp_path / "golden.cfg"
+    golden.write_text("hostname r1\ninterface Gi0/1\n description LAN\n no shutdown\n")
+    normalized = normalize_snapshot(store, snapshot.id)
+    linted = lint_snapshot(store, snapshot.id)
+    drifted = drift_snapshot(store, snapshot.id, golden)
+    assert normalized.passed
+    assert not linted.passed
+    assert not drifted.passed
+    assert [item.kind for item in store.list_analyses(snapshot_id=snapshot.id)] == [
+        "drift", "lint", "normalize"
+    ]

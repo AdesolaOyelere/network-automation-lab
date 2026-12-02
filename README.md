@@ -32,12 +32,25 @@ uv run netops config collect \
 
 uv run netops snapshots list --database netops.db
 uv run netops snapshots show 1 --database netops.db
+
+uv run netops config normalize --snapshot 1 --database netops.db
+uv run netops config lint --snapshot 1 --database netops.db
+uv run netops config drift \
+  --snapshot 1 \
+  --golden examples/platform/golden/branch-rtr-01.cfg \
+  --database netops.db
+
+uv run netops analyses list --snapshot 1 --database netops.db
 ```
 
 Add `--json` to any operation for machine-readable output. The current transport is
 an explicit deterministic mock, keeping CI and evaluation fully offline; real device
 adapters can implement the same small interface without changing collection or
 persistence logic.
+
+Analysis commands use CI-friendly exit codes: `0` for clean/pass, `1` when lint
+findings or drift are detected, and `2` for invalid input. Every normalization, lint,
+and drift result is retained in versioned SQLite storage against its source snapshot.
 
 Platform code lives under [`src/netops/`](src/netops/), its focused tests under
 [`tests/platform/`](tests/platform/), and the architecture is documented in
