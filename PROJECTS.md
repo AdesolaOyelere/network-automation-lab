@@ -21,6 +21,7 @@ The table below is generated from each project's `meta.json` (run
 | [Multi-Vendor Config Normalizer](02-config-management/multi-vendor-config-normalizer/) | `02-config-management` | ✅ | Parse IOS, Junos, and EOS interface configuration into a shared normalized data model. |
 | [VLAN Consistency Checker](02-config-management/vlan-consistency-checker/) | `02-config-management` | ✅ | Audit VLAN definitions across a synthetic switch inventory and report missing and conflicting VLANs. |
 | [DHCP Scope Auditor](03-ip-address-management/dhcp-scope-auditor/) | `03-ip-address-management` | ✅ | Detect overlapping DHCP pools, invalid exclusions, and address-exhaustion risk from synthetic lease data. |
+| [DNS PTR Consistency Checker](03-ip-address-management/dns-ptr-consistency-checker/) | `03-ip-address-management` | ✅ | Audit synthetic forward and reverse DNS records for missing, orphaned, ambiguous, and mismatched mappings inside a subnet. |
 | [IP Allocation Tracker](03-ip-address-management/ip-allocation-tracker/) | `03-ip-address-management` | ✅ | Track subnet allocations, detect overlaps, and identify aligned free address blocks inside a parent network. |
 | [IPAM Import Export](03-ip-address-management/ipam-import-export/) | `03-ip-address-management` | ✅ | Normalize IPAM records between CSV, JSON, and a constrained YAML representation with strict validation. |
 | [Subnet Calculator](03-ip-address-management/subnet-calculator/) | `03-ip-address-management` | ✅ | CIDR subnet math and a VLSM allocator that carves a supernet into subnets sized to host-count requirements without overlap, allocating largest-first to keep every block naturally aligned. |
@@ -68,7 +69,7 @@ The table below is generated from each project's `meta.json` (run
 - ✅ `vlsm-planner` — allocate variable-length subnets to satisfy host-count requirements
 - ✅ `dhcp-scope-auditor` — detect DHCP scope overlaps and exhaustion risk
 - ✅ `ipam-import-export` — normalize IPAM data between CSV/JSON/YAML formats
-- ⬜ `dns-ptr-consistency-checker` — forward/reverse DNS consistency audit for a subnet
+- ✅ `dns-ptr-consistency-checker` — forward/reverse DNS consistency audit for a subnet
 - ⬜ `ip-conflict-scanner` — detect duplicate/conflicting static IP assignments from inventory
 
 ### 04 · Network Validation & Testing

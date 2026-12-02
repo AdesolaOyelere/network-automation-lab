@@ -1,0 +1,50 @@
+{
+  "subnet": "192.0.2.0/28",
+  "consistent": false,
+  "forward_addresses_audited": 4,
+  "ptr_addresses_audited": 4,
+  "skipped_out_of_scope": {
+    "forward_addresses": 1,
+    "ptr_records": 1
+  },
+  "summary": {
+    "missing_ptr": 1,
+    "orphan_ptr": 1,
+    "ptr_mismatch": 1,
+    "ambiguous_forward": 1,
+    "ambiguous_ptr": 0,
+    "reverse_points_to_wrong_address": 0
+  },
+  "findings": [
+    {
+      "type": "missing_ptr",
+      "address": "192.0.2.3",
+      "forward_names": [
+        "db01.lab.example"
+      ]
+    },
+    {
+      "type": "orphan_ptr",
+      "address": "192.0.2.4",
+      "ptr_names": [
+        "retired.lab.example"
+      ]
+    },
+    {
+      "type": "ptr_mismatch",
+      "address": "192.0.2.5",
+      "forward_names": [
+        "app01.lab.example"
+      ],
+      "ptr_name": "app-old.lab.example"
+    },
+    {
+      "type": "ambiguous_forward",
+      "address": "192.0.2.6",
+      "names": [
+        "alias-a.lab.example",
+        "alias-b.lab.example"
+      ]
+    }
+  ]
+}

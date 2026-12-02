@@ -1,0 +1,18 @@
+{
+  "subnet": "192.0.2.0/28",
+  "forward_records": [
+    {"name": "web01.lab.example", "addresses": ["192.0.2.2"]},
+    {"name": "db01.lab.example", "addresses": ["192.0.2.3"]},
+    {"name": "app01.lab.example", "addresses": ["192.0.2.5"]},
+    {"name": "alias-a.lab.example", "addresses": ["192.0.2.6"]},
+    {"name": "alias-b.lab.example.", "addresses": ["192.0.2.6"]},
+    {"name": "external.lab.example", "addresses": ["198.51.100.10"]}
+  ],
+  "ptr_records": [
+    {"address": "192.0.2.2", "name": "WEB01.LAB.EXAMPLE."},
+    {"address": "192.0.2.4", "name": "retired.lab.example"},
+    {"address": "192.0.2.5", "name": "app-old.lab.example"},
+    {"address": "192.0.2.6", "name": "alias-a.lab.example"},
+    {"address": "198.51.100.10", "name": "external.lab.example"}
+  ]
+}
