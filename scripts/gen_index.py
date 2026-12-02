@@ -55,12 +55,7 @@ def build_table(metas: list[dict]) -> str:
 def build_summary(metas: list[dict]) -> str:
     total = len(metas)
     done = sum(1 for m in metas if m.get("status") == "done")
-    prog = sum(1 for m in metas if m.get("status") == "in-progress")
-    planned = total - done - prog
-    return (
-        f"**{total}** projects tracked · "
-        f"✅ {done} done · 🔨 {prog} in progress · ⬜ {planned} planned"
-    )
+    return f"**{done}** completed projects" if done == total else f"**{done}** of **{total}** projects completed"
 
 
 def replace_between(text: str, marker: str, payload: str) -> str:
