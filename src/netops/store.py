@@ -42,7 +42,23 @@ class StoredAnalysis:
                 "created_at": self.created_at, "passed": self.passed, "result": self.result}
 
 
-LATEST_SCHEMA_VERSION = 3
+@dataclass(frozen=True)
+class StoredExecution:
+    id: int
+    operation: str
+    started_at: str
+    completed_at: str | None
+    status: str
+    request: dict
+    result: dict | None
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "operation": self.operation, "started_at": self.started_at,
+                "completed_at": self.completed_at, "status": self.status,
+                "request": self.request, "result": self.result}
+
+
+LATEST_SCHEMA_VERSION = 4
 
 
 class SnapshotStore:
@@ -108,6 +124,21 @@ class SnapshotStore:
             connection.execute(
                 """CREATE INDEX IF NOT EXISTS analyses_snapshot_kind
                    ON analyses(snapshot_id, kind, created_at DESC)"""
+            )
+        elif version == 4:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS executions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    operation TEXT NOT NULL,
+                    started_at TEXT NOT NULL,
+                    completed_at TEXT,
+                    status TEXT NOT NULL CHECK (status IN ('running', 'succeeded', 'partial', 'failed')),
+                    request_json TEXT NOT NULL,
+                    result_json TEXT
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS executions_started ON executions(started_at DESC)"
             )
 
     def save(
@@ -179,6 +210,62 @@ class SnapshotStore:
         with self._connect() as connection:
             rows = connection.execute(query, parameters).fetchall()
         return [StoredAnalysis(row[0], row[1], row[2], row[3], bool(row[4]), json.loads(row[5])) for row in rows]
+
+    def start_execution(self, operation: str, request: dict) -> StoredExecution:
+        self.initialize()
+        timestamp = datetime.now(UTC).isoformat()
+        request_json = json.dumps(request, sort_keys=True)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """INSERT INTO executions(operation, started_at, status, request_json)
+                   VALUES (?, ?, 'running', ?)""",
+                (operation, timestamp, request_json),
+            )
+            execution_id = int(cursor.lastrowid)
+        return StoredExecution(execution_id, operation, timestamp, None, "running", json.loads(request_json), None)
+
+    def finish_execution(self, execution_id: int, status: str, result: dict) -> StoredExecution:
+        if status not in {"succeeded", "partial", "failed"}:
+            raise ValueError(f"invalid execution status: {status}")
+        self.initialize()
+        timestamp = datetime.now(UTC).isoformat()
+        result_json = json.dumps(result, sort_keys=True)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE executions SET completed_at = ?, status = ?, result_json = ?
+                   WHERE id = ? AND status = 'running'""",
+                (timestamp, status, result_json, execution_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError(f"execution {execution_id} is missing or already completed")
+        execution = self.get_execution(execution_id)
+        if execution is None:  # defensive: the completed row must still exist
+            raise ValueError(f"execution {execution_id} disappeared after completion")
+        return execution
+
+    def get_execution(self, execution_id: int) -> StoredExecution | None:
+        self.initialize()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT id, operation, started_at, completed_at, status, request_json, result_json
+                   FROM executions WHERE id = ?""",
+                (execution_id,),
+            ).fetchone()
+        return self._execution_from_row(row) if row else None
+
+    def list_executions(self) -> list[StoredExecution]:
+        self.initialize()
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT id, operation, started_at, completed_at, status, request_json, result_json
+                   FROM executions ORDER BY started_at DESC, id DESC"""
+            ).fetchall()
+        return [self._execution_from_row(row) for row in rows]
+
+    @staticmethod
+    def _execution_from_row(row: tuple) -> StoredExecution:
+        return StoredExecution(row[0], row[1], row[2], row[3], row[4], json.loads(row[5]),
+                               json.loads(row[6]) if row[6] else None)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database)

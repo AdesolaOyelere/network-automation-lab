@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--mock-fixture", type=Path, required=True,
                          help="offline fixture; real transports will be added as adapters")
     collect.add_argument("--database", type=Path, default=Path("netops.db"))
+    collect.add_argument("--max-workers", type=int, default=4)
     collect.add_argument("--json", action="store_true", dest="as_json")
     collect.set_defaults(handler=_config_collect)
     normalize = config_commands.add_parser("normalize", help="normalize a stored configuration snapshot")
@@ -84,6 +85,13 @@ def build_parser() -> argparse.ArgumentParser:
     analysis_list.add_argument("--snapshot", type=int)
     analysis_list.add_argument("--json", action="store_true", dest="as_json")
     analysis_list.set_defaults(handler=_analyses_list)
+
+    executions = commands.add_parser("executions", help="automation execution audit history")
+    execution_commands = executions.add_subparsers(dest="execution_command", required=True)
+    execution_list = execution_commands.add_parser("list", help="list execution audit records")
+    execution_list.add_argument("--database", type=Path, default=Path("netops.db"))
+    execution_list.add_argument("--json", action="store_true", dest="as_json")
+    execution_list.set_defaults(handler=_executions_list)
     return parser
 
 
@@ -115,12 +123,24 @@ def _inventory_validate(args: argparse.Namespace) -> int:
 def _config_collect(args: argparse.Namespace) -> int:
     inventory = load_inventory(args.inventory)
     factory = MockTransportFactory(args.mock_fixture)
-    results = collect_configurations(inventory, factory, SnapshotStore(args.database))
+    store = SnapshotStore(args.database)
+    execution = store.start_execution(
+        "config-collect",
+        {"devices": [device.hostname for device in inventory.devices], "max_workers": args.max_workers},
+    )
+    try:
+        results = collect_configurations(inventory, factory, store, max_workers=args.max_workers)
+    except Exception as exc:
+        store.finish_execution(execution.id, "failed", {"error": str(exc)})
+        raise
     payload = {
+        "execution_id": execution.id,
         "succeeded": sum(result.success for result in results),
         "failed": sum(not result.success for result in results),
         "results": [result.to_dict() for result in results],
     }
+    status = "succeeded" if not payload["failed"] else "partial" if payload["succeeded"] else "failed"
+    store.finish_execution(execution.id, status, payload)
     if args.as_json:
         _json(payload)
     else:
@@ -157,14 +177,24 @@ def _config_rollback(args: argparse.Namespace) -> int:
             raise ValidationError("--apply requires --inventory and --mock-fixture")
         inventory = load_inventory(args.inventory)
         factory = MockTransportFactory(args.mock_fixture)
-    result = rollback_snapshots(
-        SnapshotStore(args.database),
-        args.current_snapshot,
-        args.target_snapshot,
-        apply=args.apply,
-        inventory=inventory,
-        factory=factory,
-    )
+    store = SnapshotStore(args.database)
+    execution = None
+    if args.apply:
+        execution = store.start_execution(
+            "config-rollback",
+            {"current_snapshot": args.current_snapshot, "target_snapshot": args.target_snapshot},
+        )
+    try:
+        result = rollback_snapshots(store, args.current_snapshot, args.target_snapshot, apply=args.apply,
+                                    inventory=inventory, factory=factory)
+    except Exception as exc:
+        if execution:
+            store.finish_execution(execution.id, "failed", {"error": str(exc)})
+        raise
+    if execution:
+        result["execution_id"] = execution.id
+        status = "succeeded" if result["verified"] else "failed"
+        store.finish_execution(execution.id, status, result)
     if args.as_json:
         _json(result)
     else:
@@ -214,6 +244,19 @@ def _analyses_list(args: argparse.Namespace) -> int:
             )
     else:
         print("no analyses")
+    return 0
+
+
+def _executions_list(args: argparse.Namespace) -> int:
+    executions = SnapshotStore(args.database).list_executions()
+    payload = {"count": len(executions), "executions": [execution.to_dict() for execution in executions]}
+    if args.as_json:
+        _json(payload)
+    elif executions:
+        for execution in executions:
+            print(f"{execution.id:>4}  {execution.operation:<20} {execution.status:<9} {execution.started_at}")
+    else:
+        print("no executions")
     return 0
 
 

@@ -37,7 +37,7 @@ def test_migrates_existing_snapshot_database_and_persists_analysis(tmp_path):
     assert store.get(snapshot.id).vendor == "ios"
     assert store.list_analyses(snapshot_id=snapshot.id) == [analysis]
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
+        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 4
 
 
 def test_recovers_from_partially_applied_column_migration(tmp_path):
@@ -57,4 +57,15 @@ def test_recovers_from_partially_applied_column_migration(tmp_path):
     with sqlite3.connect(database) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(snapshots)")}
         assert {"vendor", "platform"}.issubset(columns)
-        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
+        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 4
+
+
+def test_execution_audit_lifecycle_is_single_completion(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    started = store.start_execution("config-collect", {"devices": ["r1"]})
+    assert started.status == "running" and started.completed_at is None
+    finished = store.finish_execution(started.id, "succeeded", {"succeeded": 1})
+    assert finished.status == "succeeded" and finished.completed_at
+    assert store.list_executions() == [finished]
+    with pytest.raises(ValueError, match="already completed"):
+        store.finish_execution(started.id, "failed", {"error": "late update"})

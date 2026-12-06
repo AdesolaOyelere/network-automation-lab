@@ -1,6 +1,10 @@
 import json
+import threading
+import time
 
-from netops.models import Inventory
+import pytest
+
+from netops.models import Inventory, ValidationError
 from netops.services import collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
 from netops.store import SnapshotStore
 from netops.transports import MockTransportFactory
@@ -35,3 +39,49 @@ def test_snapshot_analysis_services_persist_results(tmp_path):
     assert [item.kind for item in store.list_analyses(snapshot_id=snapshot.id)] == [
         "drift", "lint", "normalize"
     ]
+
+
+def test_collection_is_bounded_concurrent_and_preserves_inventory_order(tmp_path):
+    devices = [
+        {"hostname": f"r{index}", "address": f"192.0.2.{index}", "vendor": "ios", "platform": "iosxe"}
+        for index in range(1, 7)
+    ]
+    inventory = Inventory.from_dict({"devices": devices})
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+
+    class SlowTransport:
+        def __init__(self, device):
+            self.device = device
+
+        def get_running_config(self):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.02)
+            with lock:
+                active -= 1
+            return f"hostname {self.device.hostname}\n"
+
+    class SlowFactory:
+        def create(self, device):
+            return SlowTransport(device)
+
+    results = collect_configurations(
+        inventory,
+        SlowFactory(),
+        SnapshotStore(tmp_path / "netops.db"),
+        max_workers=3,
+    )
+    assert 1 < peak <= 3
+    assert [result.hostname for result in results] == [f"r{index}" for index in range(1, 7)]
+
+
+def test_collection_rejects_unsafe_worker_bounds(tmp_path):
+    inventory = Inventory.from_dict({"devices": [
+        {"hostname": "r1", "address": "192.0.2.1", "vendor": "ios", "platform": "iosxe"}
+    ]})
+    with pytest.raises(ValidationError, match="between 1 and 64"):
+        collect_configurations(inventory, object(), SnapshotStore(tmp_path / "netops.db"), max_workers=0)

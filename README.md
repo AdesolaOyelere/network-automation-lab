@@ -28,6 +28,7 @@ uv run netops inventory validate examples/platform/inventory.yaml
 uv run netops config collect \
   --inventory examples/platform/inventory.yaml \
   --mock-fixture examples/platform/mock_devices.json \
+  --max-workers 4 \
   --database netops.db
 
 uv run netops snapshots list --database netops.db
@@ -41,6 +42,7 @@ uv run netops config drift \
   --database netops.db
 
 uv run netops analyses list --snapshot 1 --database netops.db
+uv run netops executions list --database netops.db
 
 # dry-run is the default; applying requires an explicit transport and inventory
 uv run netops config rollback \
@@ -60,6 +62,9 @@ and drift result is retained in versioned SQLite storage against its source snap
 Rollback uses stored snapshot IDs, refuses cross-device targets, checks that live
 configuration still matches the declared current snapshot, and creates a new snapshot
 only after exact post-replacement verification. Apply mode currently remains mock-only.
+Fleet collection uses bounded concurrency (`1`–`64` workers) while preserving inventory
+order in its result payload. Collection and applied rollback runs create durable audit
+records with their request, completion status, timestamps, and result payload.
 
 Platform code lives under [`src/netops/`](src/netops/), its focused tests under
 [`tests/platform/`](tests/platform/), and the architecture is documented in

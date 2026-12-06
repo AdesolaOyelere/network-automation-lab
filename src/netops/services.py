@@ -1,5 +1,6 @@
 """Application services coordinating domain, transport, and persistence layers."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from netops.config import compare_configs, lint_config, normalize_config
@@ -13,21 +14,22 @@ def collect_configurations(
     inventory: Inventory,
     factory: TransportFactory,
     store: SnapshotStore,
+    *,
+    max_workers: int = 4,
 ) -> list[CollectionResult]:
-    results = []
-    for device in inventory.devices:
+    if not 1 <= max_workers <= 64:
+        raise ValidationError("max_workers must be between 1 and 64")
+
+    def collect_one(device):
         try:
             config = factory.create(device).get_running_config()
-            snapshot = store.save(
-                device.hostname,
-                config,
-                vendor=device.vendor.value,
-                platform=device.platform,
-            )
-            results.append(CollectionResult(device.hostname, True, snapshot.id, snapshot.config_sha256))
+            snapshot = store.save(device.hostname, config, vendor=device.vendor.value, platform=device.platform)
+            return CollectionResult(device.hostname, True, snapshot.id, snapshot.config_sha256)
         except (TransportError, OSError, ValueError) as exc:
-            results.append(CollectionResult(device.hostname, False, error=str(exc)))
-    return results
+            return CollectionResult(device.hostname, False, error=str(exc))
+
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(inventory.devices))) as executor:
+        return list(executor.map(collect_one, inventory.devices))
 
 
 def normalize_snapshot(store: SnapshotStore, snapshot_id: int, vendor: str | None = None) -> StoredAnalysis:

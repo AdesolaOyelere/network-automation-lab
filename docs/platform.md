@@ -18,6 +18,7 @@ ConfigTransport factory ──► deterministic mock adapter
         │
         ▼
 collection service (per-device failure isolation)
+        │ bounded thread pool
         │
         ▼
 versioned SQLite store (snapshot + SHA-256 + immutable analyses)
@@ -36,10 +37,13 @@ human-readable or JSON CLI output and analysis history
 - `transports/` defines the device boundary. A transport returns configuration text
   or raises a transport-specific error.
 - `services.py` coordinates collection without knowing fixture or database details.
+  Collection is concurrent within an explicit worker bound and returns results in
+  inventory order regardless of completion order.
 - `config/` owns shared IOS, EOS, and Junos normalization, vendor-neutral linting,
   context-aware golden-config drift detection, and snapshot-based rollback planning.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
-  persistence. Snapshots retain vendor/platform metadata for later analysis.
+  persistence. Snapshots retain vendor/platform metadata for later analysis, while
+  execution records preserve requests and terminal results for operational audit.
 - `cli.py` translates command arguments into application service calls and stable exit
   codes: `0` success, `1` operational failure, and `2` invalid input.
 
@@ -49,6 +53,5 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Introduce bounded concurrent collection and execution audit records.
-2. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-3. Add database backup/retention controls and publish through tagged releases.
+1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
+2. Add database backup/retention controls and publish through tagged releases.
