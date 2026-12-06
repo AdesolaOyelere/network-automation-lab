@@ -42,37 +42,7 @@ class StoredAnalysis:
                 "created_at": self.created_at, "passed": self.passed, "result": self.result}
 
 
-MIGRATIONS = (
-    (
-        1,
-        """
-        CREATE TABLE IF NOT EXISTS snapshots (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            hostname TEXT NOT NULL,
-            captured_at TEXT NOT NULL,
-            config_sha256 TEXT NOT NULL,
-            config TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS snapshots_hostname_time
-            ON snapshots(hostname, captured_at DESC);
-        """,
-    ),
-    (2, "ALTER TABLE snapshots ADD COLUMN vendor TEXT; ALTER TABLE snapshots ADD COLUMN platform TEXT;"),
-    (
-        3,
-        """
-        CREATE TABLE analyses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
-            kind TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
-            result_json TEXT NOT NULL
-        );
-        CREATE INDEX analyses_snapshot_kind ON analyses(snapshot_id, kind, created_at DESC);
-        """,
-    ),
-)
+LATEST_SCHEMA_VERSION = 3
 
 
 class SnapshotStore:
@@ -81,19 +51,64 @@ class SnapshotStore:
 
     def initialize(self) -> None:
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
             )
             applied = {row[0] for row in connection.execute("SELECT version FROM schema_migrations")}
-            for version, sql in MIGRATIONS:
+            for version in range(1, LATEST_SCHEMA_VERSION + 1):
                 if version in applied:
                     continue
-                connection.executescript(sql)
+                self._apply_migration(connection, version)
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                     (version, datetime.now(UTC).isoformat()),
                 )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _apply_migration(connection: sqlite3.Connection, version: int) -> None:
+        if version == 1:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS snapshots (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    hostname TEXT NOT NULL,
+                    captured_at TEXT NOT NULL,
+                    config_sha256 TEXT NOT NULL,
+                    config TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS snapshots_hostname_time ON snapshots(hostname, captured_at DESC)"
+            )
+        elif version == 2:
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(snapshots)")}
+            if "vendor" not in columns:
+                connection.execute("ALTER TABLE snapshots ADD COLUMN vendor TEXT")
+            if "platform" not in columns:
+                connection.execute("ALTER TABLE snapshots ADD COLUMN platform TEXT")
+        elif version == 3:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS analyses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+                    result_json TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE INDEX IF NOT EXISTS analyses_snapshot_kind
+                   ON analyses(snapshot_id, kind, created_at DESC)"""
+            )
 
     def save(
         self,

@@ -1,11 +1,13 @@
 """Context-aware configuration drift detection for IOS, EOS, and Junos."""
 
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from netops.models import AnalysisResult, Finding, Severity, ValidationError, Vendor
 
 VOLATILE_PREFIXES = ("! Last configuration change", "Building configuration", "Current configuration")
-SECTION_PREFIXES = ("interface ", "router ", "line ", "ip access-list ")
+SECTION_PREFIXES = ("interface ", "router ", "line ", "ip access-list ", "route-map ")
+ORDERED_CONTEXT_PREFIXES = ("ip access-list ", "route-map ")
 
 
 @dataclass(frozen=True)
@@ -21,9 +23,11 @@ def compare_configs(vendor: str | Vendor, golden: str, running: str) -> Analysis
         raise ValidationError(f"unsupported vendor: {vendor}")
     expected = _statements(selected, golden)
     actual = _statements(selected, running)
+    findings = _ordered_context_findings(expected, actual)
+    expected = [item for item in expected if not item.context.startswith(ORDERED_CONTEXT_PREFIXES)]
+    actual = [item for item in actual if not item.context.startswith(ORDERED_CONTEXT_PREFIXES)]
     expected_by_key = {(item.context, item.key): item for item in expected}
     actual_by_key = {(item.context, item.key): item for item in actual}
-    findings = []
     for identity in sorted(expected_by_key.keys() & actual_by_key.keys()):
         before, after = expected_by_key[identity], actual_by_key[identity]
         if before.command != after.command:
@@ -41,8 +45,40 @@ def compare_configs(vendor: str | Vendor, golden: str, running: str) -> Analysis
                                 "running configuration contains an unexpected statement", item.context,
                                 details={"command": item.command}))
     summary = {rule: sum(item.rule == rule for item in findings)
-               for rule in ("config-changed", "config-missing", "config-unexpected")}
+               for rule in ("config-changed", "config-missing", "config-unexpected", "config-order-changed")}
     return AnalysisResult("drift", not findings, summary, tuple(findings))
+
+
+def _ordered_context_findings(expected: list[Statement], actual: list[Statement]) -> list[Finding]:
+    expected_by_context: dict[str, list[str]] = defaultdict(list)
+    actual_by_context: dict[str, list[str]] = defaultdict(list)
+    for statement in expected:
+        if statement.context.startswith(ORDERED_CONTEXT_PREFIXES):
+            expected_by_context[statement.context].append(statement.command)
+    for statement in actual:
+        if statement.context.startswith(ORDERED_CONTEXT_PREFIXES):
+            actual_by_context[statement.context].append(statement.command)
+    findings = []
+    for context in sorted(expected_by_context.keys() | actual_by_context.keys()):
+        before, after = expected_by_context[context], actual_by_context[context]
+        if before == after:
+            continue
+        if Counter(before) == Counter(after):
+            findings.append(Finding("config-order-changed", Severity.ERROR,
+                                    "order-sensitive configuration statements were reordered", context,
+                                    details={"expected": before, "actual": after}))
+            continue
+        for command, count in (Counter(before) - Counter(after)).items():
+            for _ in range(count):
+                findings.append(Finding("config-missing", Severity.ERROR,
+                                        "golden configuration statement is missing", context,
+                                        details={"command": command}))
+        for command, count in (Counter(after) - Counter(before)).items():
+            for _ in range(count):
+                findings.append(Finding("config-unexpected", Severity.WARNING,
+                                        "running configuration contains an unexpected statement", context,
+                                        details={"command": command}))
+    return findings
 
 
 def _statements(vendor: str, config: str) -> list[Statement]:

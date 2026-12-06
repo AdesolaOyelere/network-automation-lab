@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Any
+
+HOSTNAME_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+HOSTNAME_RE = re.compile(rf"(?=.{{1,253}}\.?$){HOSTNAME_LABEL}(?:\.{HOSTNAME_LABEL})*\.?")
 
 
 class ValidationError(ValueError):
@@ -46,7 +50,7 @@ class Device:
         if unknown:
             raise ValidationError(f"device {index}: unknown fields: {', '.join(sorted(unknown))}")
         hostname = str(data["hostname"]).strip().lower()
-        if not hostname or any(character.isspace() for character in hostname):
+        if not HOSTNAME_RE.fullmatch(hostname):
             raise ValidationError(f"device {index}: invalid hostname")
         try:
             address = ip_address(data["address"])

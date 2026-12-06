@@ -55,10 +55,14 @@ def _normalize_ios_like(vendor: Vendor, config: str) -> dict[str, Any]:
             current.description = line.split(maxsplit=1)[1]
         elif line.startswith("ip address "):
             parts = line.split()
-            if len(parts) < 4:
+            if len(parts) == 3 and "/" in parts[2]:
+                value = parts[2]
+            elif len(parts) >= 4:
+                value = f"{parts[2]}/{parts[3]}"
+            else:
                 raise ValidationError(f"line {number}: invalid IPv4 address command")
             try:
-                address = str(ip_interface(f"{parts[2]}/{parts[3]}"))
+                address = str(ip_interface(value))
             except ValueError as exc:
                 raise ValidationError(f"line {number}: invalid IPv4 address or mask") from exc
             current.ipv4.append({"address": address, "source_line": number})

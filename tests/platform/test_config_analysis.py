@@ -13,6 +13,11 @@ def test_ios_and_eos_normalize_to_shared_schema():
     assert not ios["interfaces"][0]["enabled"]
 
 
+def test_eos_accepts_cidr_interface_address_syntax():
+    config = "hostname sw1\ninterface Ethernet1\n ip address 192.0.2.1/31\n"
+    assert normalize_config("eos", config)["interfaces"][0]["ipv4"][0]["address"] == "192.0.2.1/31"
+
+
 def test_junos_normalizes_quoted_description_address_and_state():
     config = (
         "set system host-name j1\n"
@@ -53,10 +58,23 @@ def test_drift_pairs_single_value_changes_and_separates_missing_unexpected():
     running = "hostname r1\ninterface Gi0/1\n description Guests\n shutdown\n logging event link-status\n"
     result = compare_configs("ios", golden, running)
     assert not result.passed
-    assert result.summary == {"config-changed": 2, "config-missing": 1, "config-unexpected": 1}
+    assert result.summary == {
+        "config-changed": 2,
+        "config-missing": 1,
+        "config-unexpected": 1,
+        "config-order-changed": 0,
+    }
 
 
 def test_junos_drift_is_order_independent():
     golden = "set system host-name j1\nset interfaces ge-0/0/0 description LAN\n"
     running = "set interfaces ge-0/0/0 description LAN\nset system host-name j1\n"
     assert compare_configs("junos", golden, running).passed
+
+
+def test_unnumbered_acl_reorder_is_drift():
+    golden = "hostname r1\nip access-list extended WEB\n permit tcp any any eq 443\n deny ip any any\n"
+    running = "hostname r1\nip access-list extended WEB\n deny ip any any\n permit tcp any any eq 443\n"
+    result = compare_configs("ios", golden, running)
+    assert not result.passed
+    assert result.summary["config-order-changed"] == 1

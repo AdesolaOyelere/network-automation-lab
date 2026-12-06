@@ -44,3 +44,11 @@ def test_unknown_fields_and_empty_inventory_fail():
         Inventory.from_dict({"devices": []})
     with pytest.raises(ValidationError, match="entry must be an object"):
         Inventory.from_dict({"devices": ["r1"]})
+
+
+@pytest.mark.parametrize("hostname", ["bad/name", "-edge", "edge-", "bad_name", "a" * 64 + ".example"])
+def test_invalid_rfc_style_hostnames_fail(hostname):
+    data = valid_inventory()
+    data["devices"][0]["hostname"] = hostname
+    with pytest.raises(ValidationError, match="invalid hostname"):
+        Inventory.from_dict(data)

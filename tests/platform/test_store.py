@@ -38,3 +38,23 @@ def test_migrates_existing_snapshot_database_and_persists_analysis(tmp_path):
     assert store.list_analyses(snapshot_id=snapshot.id) == [analysis]
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
+
+
+def test_recovers_from_partially_applied_column_migration(tmp_path):
+    database = tmp_path / "partial.db"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
+        connection.execute("INSERT INTO schema_migrations VALUES (1, 'earlier')")
+        connection.execute(
+            """CREATE TABLE snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, hostname TEXT NOT NULL,
+                captured_at TEXT NOT NULL, config_sha256 TEXT NOT NULL, config TEXT NOT NULL,
+                vendor TEXT
+            )"""
+        )
+    store = SnapshotStore(database)
+    store.initialize()
+    with sqlite3.connect(database) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(snapshots)")}
+        assert {"vendor", "platform"}.issubset(columns)
+        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
