@@ -37,7 +37,7 @@ human-readable or JSON CLI output and analysis history
   or raises a transport-specific error.
 - `services.py` coordinates collection without knowing fixture or database details.
 - `config/` owns shared IOS, EOS, and Junos normalization, vendor-neutral linting,
-  and context-aware golden-config drift detection.
+  context-aware golden-config drift detection, and snapshot-based rollback planning.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
   persistence. Snapshots retain vendor/platform metadata for later analysis.
 - `cli.py` translates command arguments into application service calls and stable exit
@@ -49,7 +49,6 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Add dry-run rollback planning tied to stored snapshot IDs and golden baselines.
-2. Introduce bounded concurrent collection and execution audit records.
-3. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-4. Add database backup/retention controls and publish through tagged releases.
+1. Introduce bounded concurrent collection and execution audit records.
+2. Add optional Scrapli and NAPALM adapters without making them default dependencies.
+3. Add database backup/retention controls and publish through tagged releases.

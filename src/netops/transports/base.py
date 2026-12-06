@@ -16,6 +16,11 @@ class ConfigTransport(Protocol):
         """Return the current device configuration as text."""
 
 
+class ConfigReplaceTransport(ConfigTransport, Protocol):
+    def replace_running_config(self, config: str) -> None:
+        """Replace the running configuration, or raise TransportError."""
+
+
 class TransportFactory(Protocol):
     def create(self, device: Device) -> ConfigTransport:
         """Create a transport bound to one inventory device."""

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from netops.config import compare_configs, lint_config, normalize_config
+from netops.config.rollback import build_rollback_plan, execute_rollback
 from netops.models import AnalysisResult, CollectionResult, Inventory, ValidationError, Vendor
 from netops.store import Snapshot, SnapshotStore, StoredAnalysis
 from netops.transports.base import TransportError, TransportFactory
@@ -57,6 +58,38 @@ def drift_snapshot(
     except OSError as exc:
         raise ValidationError(f"cannot read golden configuration: {exc}") from exc
     return _save_analysis(store, snapshot, compare_configs(selected, golden, snapshot.config))
+
+
+def rollback_snapshots(
+    store: SnapshotStore,
+    current_snapshot_id: int,
+    target_snapshot_id: int,
+    *,
+    apply: bool = False,
+    inventory: Inventory | None = None,
+    factory: TransportFactory | None = None,
+) -> dict:
+    current = store.get(current_snapshot_id)
+    target = store.get(target_snapshot_id)
+    if current is None:
+        raise ValidationError(f"snapshot {current_snapshot_id} not found")
+    if target is None:
+        raise ValidationError(f"snapshot {target_snapshot_id} not found")
+    plan = build_rollback_plan(current, target)
+    payload = {"plan": plan.to_dict(), "applied": False, "verified": False, "result_snapshot_id": None}
+    analysis = AnalysisResult("rollback-plan", True, {"added": plan.added, "removed": plan.removed},
+                              data={"plan": plan.to_dict()})
+    stored = _save_analysis(store, current, analysis)
+    payload["analysis_id"] = stored.id
+    if not apply or not plan.changes_required:
+        return payload
+    if inventory is None or factory is None:
+        raise ValidationError("--apply requires inventory and a transport fixture")
+    device = next((item for item in inventory.devices if item.hostname == current.hostname), None)
+    if device is None:
+        raise ValidationError(f"device {current.hostname} is not present in inventory")
+    payload.update(execute_rollback(store, current, target, device, factory))
+    return payload
 
 
 def _snapshot_and_vendor(store: SnapshotStore, snapshot_id: int, vendor: str | None) -> tuple[Snapshot, Vendor]:

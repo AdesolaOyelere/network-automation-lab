@@ -12,7 +12,13 @@ from pathlib import Path
 from netops import __version__
 from netops.inventory import load_inventory
 from netops.models import ValidationError, Vendor
-from netops.services import collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
+from netops.services import (
+    collect_configurations,
+    drift_snapshot,
+    lint_snapshot,
+    normalize_snapshot,
+    rollback_snapshots,
+)
 from netops.store import SnapshotStore
 from netops.transports import MockTransportFactory
 
@@ -48,6 +54,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_arguments(drift)
     drift.add_argument("--golden", type=Path, required=True)
     drift.set_defaults(handler=_config_drift)
+    rollback = config_commands.add_parser("rollback", help="preview or apply a snapshot rollback")
+    rollback.add_argument("--current-snapshot", type=int, required=True)
+    rollback.add_argument("--target-snapshot", type=int, required=True)
+    rollback.add_argument("--database", type=Path, default=Path("netops.db"))
+    rollback.add_argument("--apply", action="store_true")
+    rollback.add_argument("--inventory", type=Path)
+    rollback.add_argument("--mock-fixture", type=Path)
+    rollback.add_argument("--json", action="store_true", dest="as_json")
+    rollback.set_defaults(handler=_config_rollback)
 
     snapshots = commands.add_parser("snapshots", help="snapshot operations")
     snapshot_commands = snapshots.add_subparsers(dest="snapshot_command", required=True)
@@ -132,6 +147,32 @@ def _config_drift(args: argparse.Namespace) -> int:
     analysis = drift_snapshot(SnapshotStore(args.database), args.snapshot, args.golden, args.vendor)
     _print_analysis(analysis.to_dict(), as_json=args.as_json)
     return 0 if analysis.passed else 1
+
+
+def _config_rollback(args: argparse.Namespace) -> int:
+    inventory = None
+    factory = None
+    if args.apply:
+        if args.inventory is None or args.mock_fixture is None:
+            raise ValidationError("--apply requires --inventory and --mock-fixture")
+        inventory = load_inventory(args.inventory)
+        factory = MockTransportFactory(args.mock_fixture)
+    result = rollback_snapshots(
+        SnapshotStore(args.database),
+        args.current_snapshot,
+        args.target_snapshot,
+        apply=args.apply,
+        inventory=inventory,
+        factory=factory,
+    )
+    if args.as_json:
+        _json(result)
+    else:
+        plan = result["plan"]
+        print(f"rollback {plan['current_snapshot_id']} -> {plan['target_snapshot_id']} ({plan['hostname']})")
+        print(f"changes: +{plan['added']} -{plan['removed']}")
+        print(f"applied: {result['applied']} verified: {result['verified']}")
+    return 0 if not result["applied"] or result["verified"] else 1
 
 
 def _snapshots_list(args: argparse.Namespace) -> int:

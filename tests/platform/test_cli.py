@@ -1,6 +1,7 @@
 import json
 
 from netops.cli import main
+from netops.store import SnapshotStore
 
 
 def write_inputs(tmp_path):
@@ -53,3 +54,20 @@ def test_analysis_cli_persists_results_and_uses_finding_exit_codes(tmp_path, cap
     assert main(["analyses", "list", "--snapshot", str(snapshot_id),
                  "--database", str(database), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["count"] == 3
+
+
+def test_rollback_cli_dry_run_and_verified_apply(tmp_path, capsys):
+    inventory, fixture = write_inputs(tmp_path)
+    database = tmp_path / "netops.db"
+    store = SnapshotStore(database)
+    target = store.save("r1", "hostname old\n", vendor="ios", platform="iosxe")
+    current = store.save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    assert main(["config", "rollback", "--current-snapshot", str(current.id),
+                 "--target-snapshot", str(target.id), "--database", str(database), "--json"]) == 0
+    assert not json.loads(capsys.readouterr().out)["applied"]
+    assert main(["config", "rollback", "--current-snapshot", str(current.id),
+                 "--target-snapshot", str(target.id), "--database", str(database), "--apply",
+                 "--inventory", str(inventory), "--mock-fixture", str(fixture), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["verified"]
+    assert store.get(result["result_snapshot_id"]).config == "hostname old\n"

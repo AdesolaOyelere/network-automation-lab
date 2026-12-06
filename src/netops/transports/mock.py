@@ -20,9 +20,22 @@ class MockConfigTransport:
             raise TransportError(f"no mock configuration for {self.device.hostname}")
         if isinstance(value, dict) and "error" in value:
             raise TransportError(str(value["error"]))
+        if isinstance(value, dict):
+            value = value.get("config")
         if not isinstance(value, str):
             raise TransportError(f"invalid mock configuration for {self.device.hostname}")
         return value
+
+    def replace_running_config(self, config: str) -> None:
+        self.commands.append("configure replace")
+        value = self._configs.get(self.device.hostname)
+        if isinstance(value, dict):
+            if "replace_error" in value:
+                raise TransportError(str(value["replace_error"]))
+            replacement = value.get("post_replace_config", config)
+            self._configs[self.device.hostname] = {**value, "config": replacement}
+        else:
+            self._configs[self.device.hostname] = config
 
 
 class MockTransportFactory:
