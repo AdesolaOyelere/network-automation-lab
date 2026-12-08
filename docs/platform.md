@@ -48,6 +48,8 @@ human-readable or JSON CLI output and analysis history
   The same boundary provides integrity diagnostics and validated atomic online backup.
 - `cli.py` translates command arguments into application service calls and stable exit
   codes: `0` success, `1` operational failure, and `2` invalid input.
+- `report.py` derives deterministic compliance and execution summaries from persisted
+  state and atomically writes machine-readable JSON plus self-contained HTML.
 
 Inventory never contains passwords. Future real adapters should consume credentials
 from environment-backed or external secret providers and must retain offline mock
@@ -55,5 +57,5 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Add deterministic operational reports from persisted state.
-2. Add optional Scrapli and NAPALM adapters without making them default dependencies.
+1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
+2. Add signed release automation and retention policy controls.

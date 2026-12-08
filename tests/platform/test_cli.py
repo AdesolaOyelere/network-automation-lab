@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from netops.cli import main
 from netops.store import SnapshotStore
@@ -124,3 +125,15 @@ def test_fleet_audit_cli_persists_analyses_and_execution(tmp_path, capsys):
     assert len(store.list_analyses(snapshot_id=snapshot.id)) == 2
     execution = store.get_execution(result["execution_id"])
     assert execution.operation == "config-audit" and execution.status == "succeeded"
+
+
+def test_report_build_cli_writes_json_and_html(tmp_path, capsys):
+    database = tmp_path / "netops.db"
+    SnapshotStore(database).save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    output = tmp_path / "reports"
+    assert main(["report", "build", "--database", str(database),
+                 "--output-dir", str(output), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert Path(result["json"]).is_file()
+    assert Path(result["html"]).is_file()
+    assert json.loads((output / "report.json").read_text())["schema"] == "netops-report-v1"

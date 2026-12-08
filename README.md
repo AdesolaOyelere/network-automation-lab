@@ -53,6 +53,8 @@ uv run netops executions list --database netops.db
 uv run netops database check --database netops.db
 uv run netops database backup --database netops.db --output backups/netops.db
 
+uv run netops report build --database netops.db --output-dir reports
+
 # dry-run is the default; applying requires an explicit transport and inventory
 uv run netops config rollback \
   --current-snapshot 2 \
@@ -80,6 +82,10 @@ existing destination is never overwritten without `--overwrite`.
 Fleet audit selects the latest snapshot for each inventory device, runs lint and
 golden drift checks concurrently, persists both analyses, and records one aggregate
 execution with compliant, noncompliant, and operational-error counts.
+Operational reporting produces deterministic `report.json` and self-contained
+`report.html` files from persisted state. It summarizes the latest snapshot and latest
+lint/drift result per device plus recent execution health, and refuses implicit output
+replacement without `--overwrite`.
 
 Platform code lives under [`src/netops/`](src/netops/), its focused tests under
 [`tests/platform/`](tests/platform/), and the architecture is documented in

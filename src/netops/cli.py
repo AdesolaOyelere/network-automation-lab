@@ -12,6 +12,7 @@ from pathlib import Path
 from netops import __version__
 from netops.inventory import load_inventory
 from netops.models import ValidationError, Vendor
+from netops.report import write_report
 from netops.services import (
     audit_fleet,
     collect_configurations,
@@ -113,6 +114,15 @@ def build_parser() -> argparse.ArgumentParser:
     database_backup.add_argument("--overwrite", action="store_true")
     database_backup.add_argument("--json", action="store_true", dest="as_json")
     database_backup.set_defaults(handler=_database_backup)
+
+    report = commands.add_parser("report", help="build operational reports from persisted state")
+    report_commands = report.add_subparsers(dest="report_command", required=True)
+    report_build = report_commands.add_parser("build", help="write deterministic JSON and HTML reports")
+    report_build.add_argument("--database", type=Path, default=Path("netops.db"))
+    report_build.add_argument("--output-dir", type=Path, required=True)
+    report_build.add_argument("--overwrite", action="store_true")
+    report_build.add_argument("--json", action="store_true", dest="as_json")
+    report_build.set_defaults(handler=_report_build)
     return parser
 
 
@@ -334,6 +344,16 @@ def _database_backup(args: argparse.Namespace) -> int:
         _json(result)
     else:
         print(f"backup: {result['destination']} ({result['bytes']} bytes, integrity {result['integrity']})")
+    return 0
+
+
+def _report_build(args: argparse.Namespace) -> int:
+    result = write_report(SnapshotStore(args.database), args.output_dir, overwrite=args.overwrite)
+    if args.as_json:
+        _json(result)
+    else:
+        print(f"JSON report: {result['json']}")
+        print(f"HTML report: {result['html']}")
     return 0
 
 
