@@ -44,6 +44,9 @@ uv run netops config drift \
 uv run netops analyses list --snapshot 1 --database netops.db
 uv run netops executions list --database netops.db
 
+uv run netops database check --database netops.db
+uv run netops database backup --database netops.db --output backups/netops.db
+
 # dry-run is the default; applying requires an explicit transport and inventory
 uv run netops config rollback \
   --current-snapshot 2 \
@@ -65,6 +68,9 @@ only after exact post-replacement verification. Apply mode currently remains moc
 Fleet collection uses bounded concurrency (`1`–`64` workers) while preserving inventory
 order in its result payload. Collection and applied rollback runs create durable audit
 records with their request, completion status, timestamps, and result payload.
+Database maintenance supports schema/integrity/foreign-key checks and SQLite's online
+backup API. Backups are validated before an atomic destination replacement, and an
+existing destination is never overwritten without `--overwrite`.
 
 Platform code lives under [`src/netops/`](src/netops/), its focused tests under
 [`tests/platform/`](tests/platform/), and the architecture is documented in

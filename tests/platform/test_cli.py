@@ -95,3 +95,15 @@ def test_partial_collection_is_audited_and_returns_failure(tmp_path, capsys):
     execution = SnapshotStore(database).get_execution(payload["execution_id"])
     assert execution.status == "partial"
     assert (payload["succeeded"], payload["failed"]) == (1, 1)
+
+
+def test_database_check_and_backup_cli(tmp_path, capsys):
+    database = tmp_path / "netops.db"
+    SnapshotStore(database).save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    assert main(["database", "check", "--database", str(database), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["healthy"]
+    backup = tmp_path / "backup.db"
+    assert main(["database", "backup", "--database", str(database),
+                 "--output", str(backup), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["integrity"] == "ok"
+    assert SnapshotStore(backup).check_integrity()["healthy"]

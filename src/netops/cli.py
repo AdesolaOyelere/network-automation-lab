@@ -92,6 +92,19 @@ def build_parser() -> argparse.ArgumentParser:
     execution_list.add_argument("--database", type=Path, default=Path("netops.db"))
     execution_list.add_argument("--json", action="store_true", dest="as_json")
     execution_list.set_defaults(handler=_executions_list)
+
+    database = commands.add_parser("database", help="database integrity and backup operations")
+    database_commands = database.add_subparsers(dest="database_command", required=True)
+    database_check = database_commands.add_parser("check", help="check schema and SQLite integrity")
+    database_check.add_argument("--database", type=Path, default=Path("netops.db"))
+    database_check.add_argument("--json", action="store_true", dest="as_json")
+    database_check.set_defaults(handler=_database_check)
+    database_backup = database_commands.add_parser("backup", help="create a validated online backup")
+    database_backup.add_argument("--database", type=Path, default=Path("netops.db"))
+    database_backup.add_argument("--output", type=Path, required=True)
+    database_backup.add_argument("--overwrite", action="store_true")
+    database_backup.add_argument("--json", action="store_true", dest="as_json")
+    database_backup.set_defaults(handler=_database_backup)
     return parser
 
 
@@ -257,6 +270,27 @@ def _executions_list(args: argparse.Namespace) -> int:
             print(f"{execution.id:>4}  {execution.operation:<20} {execution.status:<9} {execution.started_at}")
     else:
         print("no executions")
+    return 0
+
+
+def _database_check(args: argparse.Namespace) -> int:
+    result = SnapshotStore(args.database).check_integrity()
+    if args.as_json:
+        _json(result)
+    else:
+        print(f"database healthy: {result['healthy']}")
+        print(f"schema: {result['schema_version']}/{result['latest_schema_version']}")
+        print(f"quick check: {result['quick_check']}")
+        print(f"foreign-key violations: {len(result['foreign_key_violations'])}")
+    return 0 if result["healthy"] else 1
+
+
+def _database_backup(args: argparse.Namespace) -> int:
+    result = SnapshotStore(args.database).backup(args.output, overwrite=args.overwrite)
+    if args.as_json:
+        _json(result)
+    else:
+        print(f"backup: {result['destination']} ({result['bytes']} bytes, integrity {result['integrity']})")
     return 0
 
 

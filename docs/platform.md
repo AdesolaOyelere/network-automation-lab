@@ -44,6 +44,7 @@ human-readable or JSON CLI output and analysis history
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
   persistence. Snapshots retain vendor/platform metadata for later analysis, while
   execution records preserve requests and terminal results for operational audit.
+  The same boundary provides integrity diagnostics and validated atomic online backup.
 - `cli.py` translates command arguments into application service calls and stable exit
   codes: `0` success, `1` operational failure, and `2` invalid input.
 
@@ -53,5 +54,5 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-2. Add database backup/retention controls and publish through tagged releases.
+1. Add fleet-wide audit orchestration and operational reports.
+2. Add optional Scrapli and NAPALM adapters without making them default dependencies.

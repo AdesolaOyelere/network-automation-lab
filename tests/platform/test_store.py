@@ -69,3 +69,33 @@ def test_execution_audit_lifecycle_is_single_completion(tmp_path):
     assert store.list_executions() == [finished]
     with pytest.raises(ValueError, match="already completed"):
         store.finish_execution(started.id, "failed", {"error": "late update"})
+
+
+def test_integrity_check_and_validated_online_backup(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    snapshot = store.save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    store.save_analysis(snapshot.id, "lint", True, {"passed": True})
+    store.start_execution("config-collect", {"devices": ["r1"]})
+    check = store.check_integrity()
+    assert check["healthy"]
+    assert check["counts"] == {"snapshots": 1, "analyses": 1, "executions": 1}
+    destination = tmp_path / "backups" / "netops.db"
+    result = store.backup(destination)
+    assert result["integrity"] == "ok" and result["bytes"] > 0
+    copied = SnapshotStore(destination)
+    assert copied.check_integrity()["healthy"]
+    assert copied.get(snapshot.id).config == "hostname r1\n"
+
+
+def test_backup_refuses_same_path_and_implicit_overwrite(tmp_path):
+    database = tmp_path / "netops.db"
+    store = SnapshotStore(database)
+    store.initialize()
+    with pytest.raises(ValueError, match="must differ"):
+        store.backup(database)
+    destination = tmp_path / "backup.db"
+    destination.write_text("do not replace")
+    with pytest.raises(FileExistsError, match="already exists"):
+        store.backup(destination)
+    store.backup(destination, overwrite=True)
+    assert SnapshotStore(destination).check_integrity()["healthy"]

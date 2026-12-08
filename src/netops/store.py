@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -261,6 +263,49 @@ class SnapshotStore:
                    FROM executions ORDER BY started_at DESC, id DESC"""
             ).fetchall()
         return [self._execution_from_row(row) for row in rows]
+
+    def check_integrity(self) -> dict:
+        self.initialize()
+        with self._connect() as connection:
+            quick_check = connection.execute("PRAGMA quick_check").fetchone()[0]
+            foreign_key_violations = [list(row) for row in connection.execute("PRAGMA foreign_key_check")]
+            schema_version = connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+            counts = {
+                table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for table in ("snapshots", "analyses", "executions")
+            }
+        return {
+            "healthy": quick_check == "ok" and not foreign_key_violations and schema_version == LATEST_SCHEMA_VERSION,
+            "quick_check": quick_check,
+            "foreign_key_violations": foreign_key_violations,
+            "schema_version": schema_version,
+            "latest_schema_version": LATEST_SCHEMA_VERSION,
+            "counts": counts,
+        }
+
+    def backup(self, destination: str | Path, *, overwrite: bool = False) -> dict:
+        self.initialize()
+        target = Path(destination)
+        if self.database.resolve() == target.resolve():
+            raise ValueError("backup destination must differ from the source database")
+        if target.exists() and not overwrite:
+            raise FileExistsError(f"backup destination already exists: {target}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        handle = tempfile.NamedTemporaryFile(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent, delete=False)
+        temporary = Path(handle.name)
+        handle.close()
+        try:
+            with self._connect() as source, sqlite3.connect(temporary) as backup:
+                source.backup(backup)
+                check = backup.execute("PRAGMA quick_check").fetchone()[0]
+                if check != "ok":
+                    raise sqlite3.DatabaseError(f"backup integrity check failed: {check}")
+            os.replace(temporary, target)
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise
+        return {"source": str(self.database), "destination": str(target), "bytes": target.stat().st_size,
+                "integrity": "ok"}
 
     @staticmethod
     def _execution_from_row(row: tuple) -> StoredExecution:
