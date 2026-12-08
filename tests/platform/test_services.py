@@ -5,7 +5,7 @@ import time
 import pytest
 
 from netops.models import Inventory, ValidationError
-from netops.services import collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
+from netops.services import audit_fleet, collect_configurations, drift_snapshot, lint_snapshot, normalize_snapshot
 from netops.store import SnapshotStore
 from netops.transports import MockTransportFactory
 
@@ -85,3 +85,36 @@ def test_collection_rejects_unsafe_worker_bounds(tmp_path):
     ]})
     with pytest.raises(ValidationError, match="between 1 and 64"):
         collect_configurations(inventory, object(), SnapshotStore(tmp_path / "netops.db"), max_workers=0)
+
+
+def test_fleet_audit_uses_latest_snapshots_and_preserves_device_order(tmp_path):
+    inventory = Inventory.from_dict({"devices": [
+        {"hostname": "r1", "address": "192.0.2.1", "vendor": "ios", "platform": "iosxe"},
+        {"hostname": "r2", "address": "192.0.2.2", "vendor": "eos", "platform": "veos"},
+    ]})
+    store = SnapshotStore(tmp_path / "netops.db")
+    store.save("r1", "hostname stale\n", captured_at="2026-01-01T00:00:00+00:00", vendor="ios")
+    latest = store.save("r1", "hostname r1\n", captured_at="2026-01-02T00:00:00+00:00", vendor="ios")
+    store.save("r2", "hostname r2\ninterface Ethernet1\n no shutdown\n", vendor="eos")
+    golden = tmp_path / "golden"
+    golden.mkdir()
+    (golden / "r1.cfg").write_text("hostname r1\n")
+    (golden / "r2.cfg").write_text("hostname r2\ninterface Ethernet1\n no shutdown\n")
+    result = audit_fleet(store, inventory, golden, max_workers=2)
+    assert [item["hostname"] for item in result["devices"]] == ["r1", "r2"]
+    assert result["devices"][0]["snapshot_id"] == latest.id
+    assert result["summary"] == {"total": 2, "compliant": 1, "noncompliant": 1, "errors": 0}
+    assert not result["passed"]  # r2 has no interface description
+
+
+def test_fleet_audit_reports_missing_snapshot_and_golden_as_errors(tmp_path):
+    inventory = Inventory.from_dict({"devices": [
+        {"hostname": "r1", "address": "192.0.2.1", "vendor": "ios", "platform": "iosxe"},
+        {"hostname": "r2", "address": "192.0.2.2", "vendor": "ios", "platform": "iosxe"},
+    ]})
+    store = SnapshotStore(tmp_path / "netops.db")
+    store.save("r1", "hostname r1\n", vendor="ios")
+    golden = tmp_path / "golden"
+    golden.mkdir()
+    result = audit_fleet(store, inventory, golden)
+    assert result["summary"] == {"total": 2, "compliant": 0, "noncompliant": 0, "errors": 2}

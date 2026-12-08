@@ -94,6 +94,61 @@ def rollback_snapshots(
     return payload
 
 
+def audit_fleet(
+    store: SnapshotStore,
+    inventory: Inventory,
+    golden_directory: str | Path,
+    *,
+    max_workers: int = 4,
+) -> dict:
+    if not 1 <= max_workers <= 64:
+        raise ValidationError("max_workers must be between 1 and 64")
+    golden_root = Path(golden_directory)
+    if not golden_root.is_dir():
+        raise ValidationError(f"golden configuration directory not found: {golden_root}")
+    latest = store.latest_by_hostname(tuple(device.hostname for device in inventory.devices))
+
+    def audit_one(device):
+        snapshot = latest.get(device.hostname)
+        if snapshot is None:
+            return {"hostname": device.hostname, "passed": False, "error": "no snapshot found"}
+        golden = golden_root / f"{device.hostname}.cfg"
+        if not golden.is_file():
+            return {"hostname": device.hostname, "snapshot_id": snapshot.id,
+                    "passed": False, "error": f"golden configuration not found: {golden.name}"}
+        try:
+            linted = lint_snapshot(store, snapshot.id, device.vendor.value)
+            drifted = drift_snapshot(store, snapshot.id, golden, device.vendor.value)
+        except (OSError, ValueError) as exc:
+            return {"hostname": device.hostname, "snapshot_id": snapshot.id,
+                    "passed": False, "error": str(exc)}
+        return {
+            "hostname": device.hostname,
+            "snapshot_id": snapshot.id,
+            "passed": linted.passed and drifted.passed,
+            "lint_analysis_id": linted.id,
+            "drift_analysis_id": drifted.id,
+            "lint_passed": linted.passed,
+            "drift_passed": drifted.passed,
+            "error": None,
+        }
+
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(inventory.devices))) as executor:
+        devices = list(executor.map(audit_one, inventory.devices))
+    errors = sum(bool(item.get("error")) for item in devices)
+    compliant = sum(item["passed"] for item in devices)
+    return {
+        "devices": devices,
+        "summary": {
+            "total": len(devices),
+            "compliant": compliant,
+            "noncompliant": len(devices) - compliant - errors,
+            "errors": errors,
+        },
+        "passed": compliant == len(devices),
+    }
+
+
 def _snapshot_and_vendor(store: SnapshotStore, snapshot_id: int, vendor: str | None) -> tuple[Snapshot, Vendor]:
     snapshot = store.get(snapshot_id)
     if snapshot is None:

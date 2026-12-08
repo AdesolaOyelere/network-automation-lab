@@ -38,7 +38,8 @@ human-readable or JSON CLI output and analysis history
   or raises a transport-specific error.
 - `services.py` coordinates collection without knowing fixture or database details.
   Collection is concurrent within an explicit worker bound and returns results in
-  inventory order regardless of completion order.
+  inventory order regardless of completion order. Fleet audit applies the same bounded
+  orchestration to the latest snapshot and hostname-keyed golden file for every device.
 - `config/` owns shared IOS, EOS, and Junos normalization, vendor-neutral linting,
   context-aware golden-config drift detection, and snapshot-based rollback planning.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
@@ -54,5 +55,5 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Add fleet-wide audit orchestration and operational reports.
+1. Add deterministic operational reports from persisted state.
 2. Add optional Scrapli and NAPALM adapters without making them default dependencies.

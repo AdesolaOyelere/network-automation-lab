@@ -99,3 +99,12 @@ def test_backup_refuses_same_path_and_implicit_overwrite(tmp_path):
         store.backup(destination)
     store.backup(destination, overwrite=True)
     assert SnapshotStore(destination).check_integrity()["healthy"]
+
+
+def test_latest_snapshots_are_selected_per_requested_hostname(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    old = store.save("r1", "hostname old\n", captured_at="2026-01-01T00:00:00+00:00")
+    newest = store.save("r1", "hostname new\n", captured_at="2026-01-02T00:00:00+00:00")
+    other = store.save("r2", "hostname r2\n", captured_at="2026-01-03T00:00:00+00:00")
+    assert store.latest_by_hostname(("r1", "missing")) == {"r1": newest}
+    assert old.id != newest.id != other.id

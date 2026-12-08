@@ -107,3 +107,20 @@ def test_database_check_and_backup_cli(tmp_path, capsys):
                  "--output", str(backup), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["integrity"] == "ok"
     assert SnapshotStore(backup).check_integrity()["healthy"]
+
+
+def test_fleet_audit_cli_persists_analyses_and_execution(tmp_path, capsys):
+    inventory, _ = write_inputs(tmp_path)
+    database = tmp_path / "netops.db"
+    store = SnapshotStore(database)
+    snapshot = store.save("r1", "hostname r1\n", vendor="ios", platform="iosxe")
+    golden = tmp_path / "golden"
+    golden.mkdir()
+    (golden / "r1.cfg").write_text("hostname r1\n")
+    assert main(["config", "audit", "--inventory", str(inventory), "--golden-dir", str(golden),
+                 "--database", str(database), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["passed"] and result["summary"]["compliant"] == 1
+    assert len(store.list_analyses(snapshot_id=snapshot.id)) == 2
+    execution = store.get_execution(result["execution_id"])
+    assert execution.operation == "config-audit" and execution.status == "succeeded"

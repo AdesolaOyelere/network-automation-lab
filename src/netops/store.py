@@ -188,6 +188,14 @@ class SnapshotStore:
             ).fetchone()
         return Snapshot(*row) if row else None
 
+    def latest_by_hostname(self, hostnames: list[str] | tuple[str, ...]) -> dict[str, Snapshot]:
+        wanted = set(hostnames)
+        latest = {}
+        for snapshot in self.list():
+            if snapshot.hostname in wanted and snapshot.hostname not in latest:
+                latest[snapshot.hostname] = snapshot
+        return latest
+
     def save_analysis(self, snapshot_id: int, kind: str, passed: bool, result: dict) -> StoredAnalysis:
         self.initialize()
         timestamp = datetime.now(UTC).isoformat()

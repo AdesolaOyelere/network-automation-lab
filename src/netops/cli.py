@@ -13,6 +13,7 @@ from netops import __version__
 from netops.inventory import load_inventory
 from netops.models import ValidationError, Vendor
 from netops.services import (
+    audit_fleet,
     collect_configurations,
     drift_snapshot,
     lint_snapshot,
@@ -64,6 +65,13 @@ def build_parser() -> argparse.ArgumentParser:
     rollback.add_argument("--mock-fixture", type=Path)
     rollback.add_argument("--json", action="store_true", dest="as_json")
     rollback.set_defaults(handler=_config_rollback)
+    audit = config_commands.add_parser("audit", help="lint and drift-check the latest fleet snapshots")
+    audit.add_argument("--inventory", type=Path, required=True)
+    audit.add_argument("--golden-dir", type=Path, required=True)
+    audit.add_argument("--database", type=Path, default=Path("netops.db"))
+    audit.add_argument("--max-workers", type=int, default=4)
+    audit.add_argument("--json", action="store_true", dest="as_json")
+    audit.set_defaults(handler=_config_audit)
 
     snapshots = commands.add_parser("snapshots", help="snapshot operations")
     snapshot_commands = snapshots.add_subparsers(dest="snapshot_command", required=True)
@@ -216,6 +224,41 @@ def _config_rollback(args: argparse.Namespace) -> int:
         print(f"changes: +{plan['added']} -{plan['removed']}")
         print(f"applied: {result['applied']} verified: {result['verified']}")
     return 0 if not result["applied"] or result["verified"] else 1
+
+
+def _config_audit(args: argparse.Namespace) -> int:
+    inventory = load_inventory(args.inventory)
+    store = SnapshotStore(args.database)
+    execution = store.start_execution(
+        "config-audit",
+        {"devices": [device.hostname for device in inventory.devices],
+         "golden_directory": str(args.golden_dir), "max_workers": args.max_workers},
+    )
+    try:
+        result = audit_fleet(store, inventory, args.golden_dir, max_workers=args.max_workers)
+    except Exception as exc:
+        store.finish_execution(execution.id, "failed", {"error": str(exc)})
+        raise
+    result["execution_id"] = execution.id
+    errors = result["summary"]["errors"]
+    status = "succeeded" if not errors else "partial" if errors < result["summary"]["total"] else "failed"
+    store.finish_execution(execution.id, status, result)
+    if args.as_json:
+        _json(result)
+    else:
+        for device in result["devices"]:
+            status_label = (
+                "PASS" if device["passed"]
+                else f"ERROR: {device['error']}" if device.get("error")
+                else "FAIL"
+            )
+            print(f"{device['hostname']}: {status_label}")
+        summary = result["summary"]
+        print(
+            f"fleet: {summary['compliant']} compliant, "
+            f"{summary['noncompliant']} noncompliant, {summary['errors']} errors"
+        )
+    return 0 if result["passed"] else 1
 
 
 def _snapshots_list(args: argparse.Namespace) -> int:

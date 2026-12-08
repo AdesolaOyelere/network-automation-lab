@@ -41,6 +41,12 @@ uv run netops config drift \
   --golden examples/platform/golden/branch-rtr-01.cfg \
   --database netops.db
 
+uv run netops config audit \
+  --inventory examples/platform/inventory.yaml \
+  --golden-dir examples/platform/golden \
+  --database netops.db \
+  --max-workers 4
+
 uv run netops analyses list --snapshot 1 --database netops.db
 uv run netops executions list --database netops.db
 
@@ -71,6 +77,9 @@ records with their request, completion status, timestamps, and result payload.
 Database maintenance supports schema/integrity/foreign-key checks and SQLite's online
 backup API. Backups are validated before an atomic destination replacement, and an
 existing destination is never overwritten without `--overwrite`.
+Fleet audit selects the latest snapshot for each inventory device, runs lint and
+golden drift checks concurrently, persists both analyses, and records one aggregate
+execution with compliant, noncompliant, and operational-error counts.
 
 Platform code lives under [`src/netops/`](src/netops/), its focused tests under
 [`tests/platform/`](tests/platform/), and the architecture is documented in
