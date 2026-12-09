@@ -86,6 +86,13 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--database", type=Path, default=Path("netops.db"))
     show.add_argument("--json", action="store_true", dest="as_json")
     show.set_defaults(handler=_snapshots_show)
+    prune = snapshot_commands.add_parser("prune", help="preview or apply safe snapshot retention")
+    prune.add_argument("--database", type=Path, default=Path("netops.db"))
+    prune.add_argument("--keep-per-device", type=int, default=5)
+    prune.add_argument("--older-than-days", type=int, default=90)
+    prune.add_argument("--apply", action="store_true")
+    prune.add_argument("--json", action="store_true", dest="as_json")
+    prune.set_defaults(handler=_snapshots_prune)
 
     analyses = commands.add_parser("analyses", help="persisted analysis history")
     analysis_commands = analyses.add_subparsers(dest="analysis_command", required=True)
@@ -293,6 +300,31 @@ def _snapshots_show(args: argparse.Namespace) -> int:
         _json(snapshot.to_dict(include_config=True))
     else:
         print(snapshot.config, end="" if snapshot.config.endswith("\n") else "\n")
+    return 0
+
+
+def _snapshots_prune(args: argparse.Namespace) -> int:
+    store = SnapshotStore(args.database)
+    plan = store.plan_snapshot_retention(
+        keep_per_device=args.keep_per_device,
+        older_than_days=args.older_than_days,
+    )
+    result = {**plan, "applied": False, "deleted": 0}
+    if args.apply:
+        execution = store.start_execution("snapshot-retention", {"policy": plan["policy"]})
+        try:
+            result["deleted"] = store.apply_snapshot_retention(plan)
+            result["applied"] = True
+            result["execution_id"] = execution.id
+            store.finish_execution(execution.id, "succeeded", result)
+        except Exception as exc:
+            store.finish_execution(execution.id, "failed", {"error": str(exc)})
+            raise
+    if args.as_json:
+        _json(result)
+    else:
+        print(f"retention candidates: {result['summary']['candidates']}")
+        print(f"applied: {result['applied']} deleted: {result['deleted']}")
     return 0
 
 

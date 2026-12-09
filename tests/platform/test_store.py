@@ -1,5 +1,6 @@
 import hashlib
 import sqlite3
+from datetime import UTC, datetime
 
 import pytest
 
@@ -108,3 +109,36 @@ def test_latest_snapshots_are_selected_per_requested_hostname(tmp_path):
     other = store.save("r2", "hostname r2\n", captured_at="2026-01-03T00:00:00+00:00")
     assert store.latest_by_hostname(("r1", "missing")) == {"r1": newest}
     assert old.id != newest.id != other.id
+
+
+def test_retention_preserves_minimum_and_analyzed_snapshots_then_deletes_candidates(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    oldest = store.save("r1", "hostname oldest\n", captured_at="2025-01-01T00:00:00+00:00")
+    analyzed = store.save("r1", "hostname analyzed\n", captured_at="2025-02-01T00:00:00+00:00")
+    store.save("r1", "hostname retained-2\n", captured_at="2025-03-01T00:00:00+00:00")
+    newest = store.save("r1", "hostname newest\n", captured_at="2025-04-01T00:00:00+00:00")
+    store.save_analysis(analyzed.id, "lint", True, {"passed": True})
+    plan = store.plan_snapshot_retention(
+        keep_per_device=2,
+        older_than_days=30,
+        now=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    assert [item["id"] for item in plan["candidates"]] == [oldest.id]
+    assert plan["summary"]["protected_by_analysis"] == 1
+    assert store.apply_snapshot_retention(plan) == 1
+    assert store.get(oldest.id) is None
+    assert store.get(analyzed.id) and store.get(newest.id)
+
+
+def test_retention_policy_validation_and_apply_race_protection(tmp_path):
+    store = SnapshotStore(tmp_path / "netops.db")
+    old = store.save("r1", "hostname old\n", captured_at="2025-01-01T00:00:00+00:00")
+    store.save("r1", "hostname new\n", captured_at="2026-01-01T00:00:00+00:00")
+    with pytest.raises(ValueError, match="at least 1"):
+        store.plan_snapshot_retention(keep_per_device=0)
+    plan = store.plan_snapshot_retention(
+        keep_per_device=1, older_than_days=30, now=datetime(2026, 2, 1, tzinfo=UTC)
+    )
+    store.save_analysis(old.id, "lint", True, {"passed": True})
+    assert store.apply_snapshot_retention(plan) == 0
+    assert store.get(old.id)

@@ -8,7 +8,7 @@ import os
 import sqlite3
 import tempfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -195,6 +195,72 @@ class SnapshotStore:
             if snapshot.hostname in wanted and snapshot.hostname not in latest:
                 latest[snapshot.hostname] = snapshot
         return latest
+
+    def plan_snapshot_retention(
+        self,
+        *,
+        keep_per_device: int = 5,
+        older_than_days: int = 90,
+        now: datetime | None = None,
+    ) -> dict:
+        if keep_per_device < 1:
+            raise ValueError("keep_per_device must be at least 1")
+        if older_than_days < 1:
+            raise ValueError("older_than_days must be at least 1")
+        reference = now or datetime.now(UTC)
+        if reference.tzinfo is None:
+            reference = reference.replace(tzinfo=UTC)
+        cutoff = reference - timedelta(days=older_than_days)
+        snapshots = self.list()
+        with self._connect() as connection:
+            analyzed = {row[0] for row in connection.execute("SELECT DISTINCT snapshot_id FROM analyses")}
+        per_device: dict[str, list[Snapshot]] = {}
+        for snapshot in snapshots:
+            per_device.setdefault(snapshot.hostname, []).append(snapshot)
+        candidates = []
+        protected_by_analysis = 0
+        protected_by_minimum = 0
+        for device_snapshots in per_device.values():
+            for index, snapshot in enumerate(device_snapshots):
+                if index < keep_per_device:
+                    protected_by_minimum += 1
+                    continue
+                try:
+                    captured = datetime.fromisoformat(snapshot.captured_at)
+                    if captured.tzinfo is None:
+                        captured = captured.replace(tzinfo=UTC)
+                except ValueError:
+                    continue
+                if captured >= cutoff:
+                    continue
+                if snapshot.id in analyzed:
+                    protected_by_analysis += 1
+                    continue
+                candidates.append(snapshot.to_dict())
+        candidates.sort(key=lambda item: (item["hostname"], item["captured_at"], item["id"]))
+        return {
+            "policy": {"keep_per_device": keep_per_device, "older_than_days": older_than_days,
+                       "cutoff": cutoff.isoformat()},
+            "candidates": candidates,
+            "summary": {"snapshots": len(snapshots), "candidates": len(candidates),
+                        "protected_by_minimum": protected_by_minimum,
+                        "protected_by_analysis": protected_by_analysis},
+        }
+
+    def apply_snapshot_retention(self, plan: dict) -> int:
+        identifiers = [int(item["id"]) for item in plan.get("candidates", [])]
+        if not identifiers:
+            return 0
+        self.initialize()
+        placeholders = ",".join("?" for _ in identifiers)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                f"""DELETE FROM snapshots
+                    WHERE id IN ({placeholders})
+                    AND id NOT IN (SELECT DISTINCT snapshot_id FROM analyses)""",
+                identifiers,
+            )
+        return cursor.rowcount
 
     def save_analysis(self, snapshot_id: int, kind: str, passed: bool, result: dict) -> StoredAnalysis:
         self.initialize()

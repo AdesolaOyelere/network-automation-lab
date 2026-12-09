@@ -137,3 +137,19 @@ def test_report_build_cli_writes_json_and_html(tmp_path, capsys):
     assert Path(result["json"]).is_file()
     assert Path(result["html"]).is_file()
     assert json.loads((output / "report.json").read_text())["schema"] == "netops-report-v1"
+
+
+def test_snapshot_retention_cli_is_dry_run_by_default_and_audits_apply(tmp_path, capsys):
+    database = tmp_path / "netops.db"
+    store = SnapshotStore(database)
+    old = store.save("r1", "hostname old\n", captured_at="2025-01-01T00:00:00+00:00")
+    store.save("r1", "hostname new\n")
+    arguments = ["snapshots", "prune", "--database", str(database),
+                 "--keep-per-device", "1", "--older-than-days", "30", "--json"]
+    assert main(arguments) == 0
+    assert not json.loads(capsys.readouterr().out)["applied"]
+    assert store.get(old.id)
+    assert main([*arguments, "--apply"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["applied"] and result["deleted"] == 1
+    assert store.get_execution(result["execution_id"]).operation == "snapshot-retention"

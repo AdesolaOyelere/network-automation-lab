@@ -46,6 +46,8 @@ human-readable or JSON CLI output and analysis history
   persistence. Snapshots retain vendor/platform metadata for later analysis, while
   execution records preserve requests and terminal results for operational audit.
   The same boundary provides integrity diagnostics and validated atomic online backup.
+  Snapshot retention is policy-driven, dry-run by default, and protects analyzed
+  snapshots both during planning and inside the deletion transaction.
 - `cli.py` translates command arguments into application service calls and stable exit
   codes: `0` success, `1` operational failure, and `2` invalid input.
 - `report.py` derives deterministic compliance and execution summaries from persisted
@@ -58,4 +60,4 @@ coverage in CI.
 ## Next consolidation milestones
 
 1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-2. Add signed release automation and retention policy controls.
+2. Add signed release automation.
