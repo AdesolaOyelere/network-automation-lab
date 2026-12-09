@@ -1,0 +1,32 @@
+# Changelog
+
+All notable platform changes are recorded here. The 24-project automation catalog
+predates the unified package and remains documented in `PROJECTS.md`.
+
+## 0.10.0
+
+- Added verified release manifests, SHA-256 checksums, tag/version enforcement, and
+  GitHub build-provenance attestations.
+- Added safe snapshot retention with dry-run planning and audit-protected snapshots.
+
+## 0.8.0
+
+- Added deterministic JSON and self-contained HTML operational reports.
+- Added fleet-wide lint and golden-drift audit orchestration.
+- Added database integrity diagnostics and validated online backup.
+
+## 0.5.0
+
+- Added bounded concurrent collection and execution auditing.
+- Added verified snapshot rollback with live-state preconditions.
+- Hardened order-sensitive drift, EOS parsing, hostnames, and migrations.
+
+## 0.3.0
+
+- Added IOS, EOS, and Junos normalization, lint, contextual drift, and persisted
+  analysis history.
+
+## 0.2.0
+
+- Established the installable NetOps package, CLI, validated inventory, mock transport,
+  and SQLite snapshots.

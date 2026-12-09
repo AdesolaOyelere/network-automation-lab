@@ -23,6 +23,11 @@ jobs:
       - name: Test unified NetOps platform
         run: uv run python -m pytest tests/platform
 
+      - name: Verify distribution artifacts
+        run: |
+          uv build
+          uv run python scripts/build_release.py
+
       # Each project is self-contained and may reuse common module names
       # (transport.py, config.py, a tests/ package), so tests run isolated per
       # project rather than in one shared collection.

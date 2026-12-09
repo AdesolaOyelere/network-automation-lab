@@ -60,4 +60,4 @@ coverage in CI.
 ## Next consolidation milestones
 
 1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-2. Add signed release automation.
+2. Define credential-provider boundaries before any real-device adapter is enabled.

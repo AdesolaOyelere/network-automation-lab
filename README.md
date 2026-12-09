@@ -90,6 +90,11 @@ Operational reporting produces deterministic `report.json` and self-contained
 `report.html` files from persisted state. It summarizes the latest snapshot and latest
 lint/drift result per device plus recent execution health, and refuses implicit output
 replacement without `--overwrite`.
+
+Tagged releases are rebuilt and verified in CI, checked against the project version,
+described by `release-manifest.json`, accompanied by `SHA256SUMS`, attested with
+GitHub build provenance, and published as wheel/source artifacts. See
+[`CHANGELOG.md`](CHANGELOG.md) and [`SECURITY.md`](SECURITY.md).
 Snapshot retention is preview-only unless `--apply` is supplied. It retains a minimum
 per device, only considers snapshots older than the cutoff, protects every snapshot
 referenced by an analysis, rechecks that protection during deletion, and audits every
