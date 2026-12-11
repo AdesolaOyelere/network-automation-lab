@@ -53,11 +53,13 @@ human-readable or JSON CLI output and analysis history
 - `report.py` derives deterministic compliance and execution summaries from persisted
   state and atomically writes machine-readable JSON plus self-contained HTML.
 
-Inventory never contains passwords. Future real adapters should consume credentials
-from environment-backed or external secret providers and must retain offline mock
+Inventory never contains passwords. It may contain a validated `credential_ref`; the
+environment provider resolves that reference only at runtime. `netops credentials check`
+reports availability without printing or persisting either secret. Future real adapters
+should consume credentials through this provider boundary and retain offline mock
 coverage in CI.
 
 ## Next consolidation milestones
 
 1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
-2. Define credential-provider boundaries before any real-device adapter is enabled.
+2. Add an external-secret-provider implementation before any real-device adapter is enabled.

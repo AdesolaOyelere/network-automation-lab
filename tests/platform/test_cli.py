@@ -153,3 +153,18 @@ def test_snapshot_retention_cli_is_dry_run_by_default_and_audits_apply(tmp_path,
     result = json.loads(capsys.readouterr().out)
     assert result["applied"] and result["deleted"] == 1
     assert store.get_execution(result["execution_id"]).operation == "snapshot-retention"
+
+
+def test_credential_check_cli_reports_readiness_without_secret(tmp_path, capsys, monkeypatch):
+    inventory = tmp_path / "inventory.yaml"
+    inventory.write_text(
+        "devices:\n  - hostname: r1\n    address: 192.0.2.1\n    vendor: ios\n"
+        "    platform: iosxe\n    credential_ref: branch-admin\n"
+    )
+    secret = "cli-secret-must-not-leak"
+    monkeypatch.setenv("NETOPS_CREDENTIAL_BRANCH_ADMIN_USERNAME", "automation")
+    monkeypatch.setenv("NETOPS_CREDENTIAL_BRANCH_ADMIN_PASSWORD", secret)
+    assert main(["credentials", "check", "--inventory", str(inventory), "--json"]) == 0
+    output = capsys.readouterr().out
+    assert json.loads(output)["ready"]
+    assert secret not in output

@@ -15,6 +15,17 @@ def test_inventory_normalizes_and_serializes_devices():
     assert inventory.to_dict()["devices"][0]["address"] == "192.0.2.1"
 
 
+def test_inventory_keeps_only_a_valid_credential_reference():
+    data = valid_inventory()
+    data["devices"][0]["credential_ref"] = "Branch-Admin"
+    device = Inventory.from_dict(data).devices[0]
+    assert device.credential_ref == "branch-admin"
+    assert device.to_dict()["credential_ref"] == "branch-admin"
+    data["devices"][0]["credential_ref"] = "../../secret"
+    with pytest.raises(ValidationError, match="credential_ref"):
+        Inventory.from_dict(data)
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [("address", "bad", "management address"), ("vendor", "nxos", "vendor must be"),

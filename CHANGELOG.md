@@ -3,6 +3,13 @@
 All notable platform changes are recorded here. The 24-project automation catalog
 predates the unified package and remains documented in `PROJECTS.md`.
 
+## 0.11.0
+
+- Added validated inventory credential references and an environment-backed credential
+  provider that never serializes secret values.
+- Added `netops credentials check` for preflight credential-readiness checks with safe,
+  redacted output.
+
 ## 0.10.0
 
 - Added verified release manifests, SHA-256 checksums, tag/version enforcement, and

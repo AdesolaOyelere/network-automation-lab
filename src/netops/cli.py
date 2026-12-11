@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from netops import __version__
+from netops.credentials import EnvironmentCredentialProvider, check_inventory_credentials
 from netops.inventory import load_inventory
 from netops.models import ValidationError, Vendor
 from netops.report import write_report
@@ -36,6 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("path", type=Path)
     validate.add_argument("--json", action="store_true", dest="as_json")
     validate.set_defaults(handler=_inventory_validate)
+
+    credentials = commands.add_parser("credentials", help="credential reference readiness")
+    credential_commands = credentials.add_subparsers(dest="credential_command", required=True)
+    credential_check = credential_commands.add_parser("check", help="check referenced environment credentials")
+    credential_check.add_argument("--inventory", type=Path, required=True)
+    credential_check.add_argument("--json", action="store_true", dest="as_json")
+    credential_check.set_defaults(handler=_credentials_check)
 
     config = commands.add_parser("config", help="configuration operations")
     config_commands = config.add_subparsers(dest="config_command", required=True)
@@ -156,6 +164,19 @@ def _inventory_validate(args: argparse.Namespace) -> int:
         print(f"valid inventory: {payload['devices']} devices")
         print(f"vendors: {', '.join(payload['vendors'])}")
     return 0
+
+
+def _credentials_check(args: argparse.Namespace) -> int:
+    inventory = load_inventory(args.inventory)
+    result = check_inventory_credentials(inventory, EnvironmentCredentialProvider())
+    if args.as_json:
+        _json(result)
+    else:
+        for device in result["devices"]:
+            status = "available" if device["available"] else "MISSING"
+            reference = device["credential_ref"] or "not required"
+            print(f"{device['hostname']}: {reference} ({status})")
+    return 0 if result["ready"] else 1
 
 
 def _config_collect(args: argparse.Namespace) -> int:

@@ -10,6 +10,7 @@ from typing import Any
 
 HOSTNAME_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 HOSTNAME_RE = re.compile(rf"(?=.{{1,253}}\.?$){HOSTNAME_LABEL}(?:\.{HOSTNAME_LABEL})*\.?")
+CREDENTIAL_REF_RE = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 
 
 class ValidationError(ValueError):
@@ -36,13 +37,14 @@ class Device:
     platform: str
     groups: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    credential_ref: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], *, index: int) -> Device:
         if not isinstance(data, dict):
             raise ValidationError(f"device {index}: entry must be an object")
         required = {"hostname", "address", "vendor", "platform"}
-        allowed = required | {"groups", "tags"}
+        allowed = required | {"groups", "tags", "credential_ref"}
         missing = required - data.keys()
         unknown = data.keys() - allowed
         if missing:
@@ -64,6 +66,11 @@ class Device:
         platform = str(data["platform"]).strip().lower()
         if not platform:
             raise ValidationError(f"device {index}: platform cannot be empty")
+        credential_ref = data.get("credential_ref")
+        if credential_ref is not None:
+            credential_ref = str(credential_ref).strip().lower()
+            if not CREDENTIAL_REF_RE.fullmatch(credential_ref):
+                raise ValidationError(f"device {index}: invalid credential_ref")
         return cls(
             hostname=hostname,
             address=address,
@@ -71,6 +78,7 @@ class Device:
             platform=platform,
             groups=_string_tuple(data.get("groups", []), index=index, field_name="groups"),
             tags=_string_tuple(data.get("tags", []), index=index, field_name="tags"),
+            credential_ref=credential_ref,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,6 +89,7 @@ class Device:
             "platform": self.platform,
             "groups": list(self.groups),
             "tags": list(self.tags),
+            "credential_ref": self.credential_ref,
         }
 
 

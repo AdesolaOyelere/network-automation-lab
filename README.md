@@ -71,6 +71,14 @@ an explicit deterministic mock, keeping CI and evaluation fully offline; real de
 adapters can implement the same small interface without changing collection or
 persistence logic.
 
+Inventory entries may name a credential without containing it using
+`credential_ref: branch-admin`. Set `NETOPS_CREDENTIAL_BRANCH_ADMIN_USERNAME` and
+`NETOPS_CREDENTIAL_BRANCH_ADMIN_PASSWORD` at runtime, then safely check readiness:
+
+```bash
+uv run netops credentials check --inventory examples/platform/inventory.yml
+```
+
 Analysis commands use CI-friendly exit codes: `0` for clean/pass, `1` when lint
 findings or drift are detected, and `2` for invalid input. Every normalization, lint,
 and drift result is retained in versioned SQLite storage against its source snapshot.
