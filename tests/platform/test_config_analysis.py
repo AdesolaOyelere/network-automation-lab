@@ -78,3 +78,18 @@ def test_unnumbered_acl_reorder_is_drift():
     result = compare_configs("ios", golden, running)
     assert not result.passed
     assert result.summary["config-order-changed"] == 1
+    explanation = result.findings[0].details["explanation"]
+    assert explanation["category"] == "traffic-policy"
+    assert explanation["risk"] == "critical"
+
+
+def test_drift_explains_operational_impact_and_risk_for_each_change():
+    result = compare_configs(
+        "ios",
+        "hostname edge-1\ninterface Gi0/1\n no shutdown\nntp server 192.0.2.1\n",
+        "hostname edge-2\ninterface Gi0/1\n shutdown\n",
+    )
+    explanations = [finding.details["explanation"] for finding in result.findings]
+    assert all(set(item) == {"category", "impact", "rationale", "risk"} for item in explanations)
+    assert {item["category"] for item in explanations} == {"identity", "availability", "management-plane"}
+    assert {item["risk"] for item in explanations} >= {"low", "medium", "critical"}

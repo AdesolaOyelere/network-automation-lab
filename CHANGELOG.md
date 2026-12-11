@@ -3,6 +3,11 @@
 All notable platform changes are recorded here. The 24-project automation catalog
 predates the unified package and remains documented in `PROJECTS.md`.
 
+## 0.13.0
+
+- Drift findings now explain the affected operational domain, likely impact, reasoning,
+  and remediation risk instead of reporting configuration text alone.
+
 ## 0.12.0
 
 - Added an explicit allowlisted transport registry with per-adapter capabilities.

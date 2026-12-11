@@ -17,6 +17,64 @@ class Statement:
     key: str
 
 
+def explain_change(context: str, *commands: str) -> dict[str, str]:
+    """Classify a drift item by operational domain and remediation risk."""
+    text = " ".join((context, *commands)).lower()
+    if context.startswith(("ip access-list ", "route-map ")) or "access-list" in text:
+        return {
+            "category": "traffic-policy",
+            "impact": "Packet filtering or policy evaluation may change.",
+            "rationale": "Policy statements are order-sensitive and can alter which traffic is permitted.",
+            "risk": "critical",
+        }
+    if any(token in text for token in ("shutdown", "disable", " enable")):
+        return {
+            "category": "availability",
+            "impact": "An interface may become reachable or unreachable.",
+            "rationale": "Administrative state directly controls traffic forwarding.",
+            "risk": "critical",
+        }
+    if context.startswith("router ") or any(token in text for token in (" router-id", " route ", "bgp", "ospf")):
+        return {
+            "category": "routing",
+            "impact": "Control-plane behavior or path selection may differ.",
+            "rationale": "Routing changes can propagate beyond this device.",
+            "risk": "high",
+        }
+    if context.startswith("interface "):
+        return {
+            "category": "interface",
+            "impact": "Interface behavior or operator context may differ.",
+            "rationale": "The statement belongs to a specific network interface.",
+            "risk": "medium",
+        }
+    if any(token in text for token in ("ntp ", "logging ", "snmp", "aaa ", "tacacs", "radius")):
+        return {
+            "category": "management-plane",
+            "impact": "Monitoring, time, or administrative access may differ.",
+            "rationale": "The statement supports management-plane operation and auditability.",
+            "risk": "medium",
+        }
+    if "hostname" in text:
+        return {
+            "category": "identity",
+            "impact": "Device identity may be inconsistent across operational systems.",
+            "rationale": "Stable device identity is required for inventory and audit correlation.",
+            "risk": "low",
+        }
+    return {
+        "category": "configuration",
+        "impact": "Runtime behavior may differ from the approved baseline.",
+        "rationale": "The running and golden configurations do not agree.",
+        "risk": "medium",
+    }
+
+
+def _details(context: str, **values) -> dict:
+    commands = tuple(str(value) for value in values.values() if isinstance(value, str))
+    return {**values, "explanation": explain_change(context, *commands)}
+
+
 def compare_configs(vendor: str | Vendor, golden: str, running: str) -> AnalysisResult:
     selected = vendor.value if isinstance(vendor, Vendor) else vendor.lower()
     if selected not in {item.value for item in Vendor}:
@@ -33,17 +91,17 @@ def compare_configs(vendor: str | Vendor, golden: str, running: str) -> Analysis
         if before.command != after.command:
             findings.append(Finding("config-changed", Severity.ERROR,
                                     "configuration value differs from golden baseline", before.context,
-                                    details={"expected": before.command, "actual": after.command}))
+                                    details=_details(before.context, expected=before.command, actual=after.command)))
     for identity in sorted(expected_by_key.keys() - actual_by_key.keys()):
         item = expected_by_key[identity]
         findings.append(Finding("config-missing", Severity.ERROR,
                                 "golden configuration statement is missing", item.context,
-                                details={"command": item.command}))
+                                details=_details(item.context, command=item.command)))
     for identity in sorted(actual_by_key.keys() - expected_by_key.keys()):
         item = actual_by_key[identity]
         findings.append(Finding("config-unexpected", Severity.WARNING,
                                 "running configuration contains an unexpected statement", item.context,
-                                details={"command": item.command}))
+                                details=_details(item.context, command=item.command)))
     summary = {rule: sum(item.rule == rule for item in findings)
                for rule in ("config-changed", "config-missing", "config-unexpected", "config-order-changed")}
     return AnalysisResult("drift", not findings, summary, tuple(findings))
@@ -66,18 +124,19 @@ def _ordered_context_findings(expected: list[Statement], actual: list[Statement]
         if Counter(before) == Counter(after):
             findings.append(Finding("config-order-changed", Severity.ERROR,
                                     "order-sensitive configuration statements were reordered", context,
-                                    details={"expected": before, "actual": after}))
+                                    details={"expected": before, "actual": after,
+                                             "explanation": explain_change(context, *before, *after)}))
             continue
         for command, count in (Counter(before) - Counter(after)).items():
             for _ in range(count):
                 findings.append(Finding("config-missing", Severity.ERROR,
                                         "golden configuration statement is missing", context,
-                                        details={"command": command}))
+                                        details=_details(context, command=command)))
         for command, count in (Counter(after) - Counter(before)).items():
             for _ in range(count):
                 findings.append(Finding("config-unexpected", Severity.WARNING,
                                         "running configuration contains an unexpected statement", context,
-                                        details={"command": command}))
+                                        details=_details(context, command=command)))
     return findings
 
 

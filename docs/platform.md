@@ -42,7 +42,8 @@ human-readable or JSON CLI output and analysis history
   inventory order regardless of completion order. Fleet audit applies the same bounded
   orchestration to the latest snapshot and hostname-keyed golden file for every device.
 - `config/` owns shared IOS, EOS, and Junos normalization, vendor-neutral linting,
-  context-aware golden-config drift detection, and snapshot-based rollback planning.
+  context-aware golden-config drift detection, operational impact explanations, and
+  snapshot-based rollback planning.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
   persistence. Snapshots retain vendor/platform metadata for later analysis, while
   execution records preserve requests and terminal results for operational audit.

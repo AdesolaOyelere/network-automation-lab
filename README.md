@@ -87,6 +87,9 @@ uv run netops credentials check --inventory examples/platform/inventory.yml
 Analysis commands use CI-friendly exit codes: `0` for clean/pass, `1` when lint
 findings or drift are detected, and `2` for invalid input. Every normalization, lint,
 and drift result is retained in versioned SQLite storage against its source snapshot.
+Every drift finding includes a stable operational category, likely impact, rationale,
+and risk level so reviewers can distinguish identity drift from availability, routing,
+management-plane, interface, and order-sensitive traffic-policy changes.
 Rollback uses stored snapshot IDs, refuses cross-device targets, checks that live
 configuration still matches the declared current snapshot, and creates a new snapshot
 only after exact post-replacement verification. Apply mode currently remains mock-only.
