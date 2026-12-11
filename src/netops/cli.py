@@ -20,6 +20,7 @@ from netops.services import (
     drift_snapshot,
     lint_snapshot,
     normalize_snapshot,
+    remediation_snapshot,
     rollback_snapshots,
 )
 from netops.store import SnapshotStore
@@ -72,6 +73,10 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_arguments(drift)
     drift.add_argument("--golden", type=Path, required=True)
     drift.set_defaults(handler=_config_drift)
+    remediate = config_commands.add_parser("remediate", help="build an approval-oriented remediation plan")
+    _add_analysis_arguments(remediate)
+    remediate.add_argument("--golden", type=Path, required=True)
+    remediate.set_defaults(handler=_config_remediate)
     rollback = config_commands.add_parser("rollback", help="preview or apply a snapshot rollback")
     rollback.add_argument("--current-snapshot", type=int, required=True)
     rollback.add_argument("--target-snapshot", type=int, required=True)
@@ -247,6 +252,12 @@ def _config_lint(args: argparse.Namespace) -> int:
 
 def _config_drift(args: argparse.Namespace) -> int:
     analysis = drift_snapshot(SnapshotStore(args.database), args.snapshot, args.golden, args.vendor)
+    _print_analysis(analysis.to_dict(), as_json=args.as_json)
+    return 0 if analysis.passed else 1
+
+
+def _config_remediate(args: argparse.Namespace) -> int:
+    analysis = remediation_snapshot(SnapshotStore(args.database), args.snapshot, args.golden, args.vendor)
     _print_analysis(analysis.to_dict(), as_json=args.as_json)
     return 0 if analysis.passed else 1
 

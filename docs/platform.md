@@ -43,7 +43,8 @@ human-readable or JSON CLI output and analysis history
   orchestration to the latest snapshot and hostname-keyed golden file for every device.
 - `config/` owns shared IOS, EOS, and Junos normalization, vendor-neutral linting,
   context-aware golden-config drift detection, operational impact explanations, and
-  snapshot-based rollback planning.
+  approval-oriented remediation and snapshot-based rollback planning. Remediation
+  output is a proposal with hash preconditions; it is never applied by that command.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
   persistence. Snapshots retain vendor/platform metadata for later analysis, while
   execution records preserve requests and terminal results for operational audit.

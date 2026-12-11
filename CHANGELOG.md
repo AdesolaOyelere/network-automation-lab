@@ -3,6 +3,12 @@
 All notable platform changes are recorded here. The 24-project automation catalog
 predates the unified package and remains documented in `PROJECTS.md`.
 
+## 0.14.0
+
+- Added deterministic IOS, EOS, and Junos remediation plans derived from explained drift.
+- Plans include running/golden SHA-256 preconditions, minimal contextual commands,
+  explicit approval gates, manual-review blockers, and a post-change verification contract.
+
 ## 0.13.0
 
 - Drift findings now explain the affected operational domain, likely impact, reasoning,

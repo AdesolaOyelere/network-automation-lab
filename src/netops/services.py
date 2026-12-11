@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from netops.config import compare_configs, lint_config, normalize_config
+from netops.config import build_remediation_plan, compare_configs, lint_config, normalize_config
 from netops.config.rollback import build_rollback_plan, execute_rollback
 from netops.models import AnalysisResult, CollectionResult, Inventory, ValidationError, Vendor
 from netops.store import Snapshot, SnapshotStore, StoredAnalysis
@@ -60,6 +60,27 @@ def drift_snapshot(
     except OSError as exc:
         raise ValidationError(f"cannot read golden configuration: {exc}") from exc
     return _save_analysis(store, snapshot, compare_configs(selected, golden, snapshot.config))
+
+
+def remediation_snapshot(
+    store: SnapshotStore,
+    snapshot_id: int,
+    golden_path: str | Path,
+    vendor: str | None = None,
+) -> StoredAnalysis:
+    snapshot, selected = _snapshot_and_vendor(store, snapshot_id, vendor)
+    try:
+        golden = Path(golden_path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValidationError(f"cannot read golden configuration: {exc}") from exc
+    plan = build_remediation_plan(selected, golden, snapshot.config)
+    result = AnalysisResult(
+        "remediation-plan",
+        plan["summary"]["manual_review"] == 0,
+        plan["summary"],
+        data={"plan": plan},
+    )
+    return _save_analysis(store, snapshot, result)
 
 
 def rollback_snapshots(

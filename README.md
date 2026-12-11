@@ -46,6 +46,12 @@ uv run netops config drift \
   --golden examples/platform/golden/branch-rtr-01.cfg \
   --database netops.db
 
+# creates a proposal only; it never changes a device
+uv run netops config remediate \
+  --snapshot 1 \
+  --golden examples/platform/golden/branch-rtr-01.cfg \
+  --database netops.db
+
 uv run netops config audit \
   --inventory examples/platform/inventory.yaml \
   --golden-dir examples/platform/golden \
@@ -90,6 +96,10 @@ and drift result is retained in versioned SQLite storage against its source snap
 Every drift finding includes a stable operational category, likely impact, rationale,
 and risk level so reviewers can distinguish identity drift from availability, routing,
 management-plane, interface, and order-sensitive traffic-policy changes.
+Remediation plans are persisted audit records, not execution scripts. They bind the
+proposal to running and golden SHA-256 hashes, require approval for every action, block
+high-impact or order-sensitive changes for manual review, and define collection plus
+recomparison as the success condition.
 Rollback uses stored snapshot IDs, refuses cross-device targets, checks that live
 configuration still matches the declared current snapshot, and creates a new snapshot
 only after exact post-replacement verification. Apply mode currently remains mock-only.

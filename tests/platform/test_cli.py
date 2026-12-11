@@ -178,3 +178,18 @@ def test_transport_list_reports_the_offline_allowlist(capsys):
         "capabilities": ["collect-config", "replace-config"],
         "offline": True,
     }]}
+
+
+def test_remediation_cli_persists_plan_and_signals_manual_review(tmp_path, capsys):
+    database = tmp_path / "netops.db"
+    snapshot = SnapshotStore(database).save(
+        "r1", "hostname r1\ninterface Gi0/1\n shutdown\n", vendor="ios", platform="iosxe"
+    )
+    golden = tmp_path / "golden.cfg"
+    golden.write_text("hostname r1\ninterface Gi0/1\n no shutdown\n")
+    assert main(["config", "remediate", "--snapshot", str(snapshot.id), "--golden", str(golden),
+                 "--database", str(database), "--json"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["kind"] == "remediation-plan"
+    assert payload["result"]["data"]["plan"]["status"] == "manual-review"
+    assert SnapshotStore(database).list_analyses(snapshot_id=snapshot.id)[0].kind == "remediation-plan"
