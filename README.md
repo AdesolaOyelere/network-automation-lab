@@ -27,7 +27,8 @@ uv run netops inventory validate examples/platform/inventory.yaml
 
 uv run netops config collect \
   --inventory examples/platform/inventory.yaml \
-  --mock-fixture examples/platform/mock_devices.json \
+  --transport mock \
+  --fixture examples/platform/mock_devices.json \
   --max-workers 4 \
   --database netops.db
 
@@ -70,6 +71,10 @@ Add `--json` to any operation for machine-readable output. The current transport
 an explicit deterministic mock, keeping CI and evaluation fully offline; real device
 adapters can implement the same small interface without changing collection or
 persistence logic.
+
+Use `uv run netops transports list` to inspect approved adapters and their supported
+operations. Adapter selection is allowlisted; arbitrary Python entry points are not
+loaded. `--mock-fixture` remains a backwards-compatible alias for `--fixture`.
 
 Inventory entries may name a credential without containing it using
 `credential_ref: branch-admin`. Set `NETOPS_CREDENTIAL_BRANCH_ADMIN_USERNAME` and

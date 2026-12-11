@@ -3,6 +3,12 @@
 All notable platform changes are recorded here. The 24-project automation catalog
 predates the unified package and remains documented in `PROJECTS.md`.
 
+## 0.12.0
+
+- Added an explicit allowlisted transport registry with per-adapter capabilities.
+- Added `netops transports list`; collection and rollback now select adapters through
+  the registry while retaining the existing mock-fixture option as an alias.
+
 ## 0.11.0
 
 - Added validated inventory credential references and an environment-backed credential

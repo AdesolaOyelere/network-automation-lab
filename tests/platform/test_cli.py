@@ -168,3 +168,13 @@ def test_credential_check_cli_reports_readiness_without_secret(tmp_path, capsys,
     output = capsys.readouterr().out
     assert json.loads(output)["ready"]
     assert secret not in output
+
+
+def test_transport_list_reports_the_offline_allowlist(capsys):
+    assert main(["transports", "list", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"count": 1, "transports": [{
+        "name": "mock",
+        "capabilities": ["collect-config", "replace-config"],
+        "offline": True,
+    }]}

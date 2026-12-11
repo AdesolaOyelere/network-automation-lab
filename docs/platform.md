@@ -34,8 +34,9 @@ human-readable or JSON CLI output and analysis history
 
 - `models.py` owns validated domain values and contains no I/O.
 - `inventory.py` converts YAML or JSON input into domain models.
-- `transports/` defines the device boundary. A transport returns configuration text
-  or raises a transport-specific error.
+- `transports/` defines the device boundary. An explicit registry reports each approved
+  adapter's capabilities and constructs its factory. A transport returns configuration
+  text or raises a transport-specific error. Only the deterministic mock is registered.
 - `services.py` coordinates collection without knowing fixture or database details.
   Collection is concurrent within an explicit worker bound and returns results in
   inventory order regardless of completion order. Fleet audit applies the same bounded
@@ -61,5 +62,5 @@ coverage in CI.
 
 ## Next consolidation milestones
 
-1. Add optional Scrapli and NAPALM adapters without making them default dependencies.
+1. Evaluate optional Scrapli and NAPALM adapters without making them default dependencies.
 2. Add an external-secret-provider implementation before any real-device adapter is enabled.

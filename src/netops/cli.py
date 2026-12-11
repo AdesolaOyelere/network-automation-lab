@@ -23,7 +23,7 @@ from netops.services import (
     rollback_snapshots,
 )
 from netops.store import SnapshotStore
-from netops.transports import MockTransportFactory
+from netops.transports import TransportCapability, default_transport_registry
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -45,12 +45,19 @@ def build_parser() -> argparse.ArgumentParser:
     credential_check.add_argument("--json", action="store_true", dest="as_json")
     credential_check.set_defaults(handler=_credentials_check)
 
+    transports = commands.add_parser("transports", help="inspect approved transport adapters")
+    transport_commands = transports.add_subparsers(dest="transport_command", required=True)
+    transport_list = transport_commands.add_parser("list", help="list adapters and capabilities")
+    transport_list.add_argument("--json", action="store_true", dest="as_json")
+    transport_list.set_defaults(handler=_transports_list)
+
     config = commands.add_parser("config", help="configuration operations")
     config_commands = config.add_subparsers(dest="config_command", required=True)
     collect = config_commands.add_parser("collect", help="collect and persist running configurations")
     collect.add_argument("--inventory", type=Path, required=True)
-    collect.add_argument("--mock-fixture", type=Path, required=True,
-                         help="offline fixture; real transports will be added as adapters")
+    collect.add_argument("--transport", default="mock", help="registered adapter name (default: mock)")
+    collect.add_argument("--fixture", "--mock-fixture", type=Path, dest="fixture", required=True,
+                         help="fixture used by the offline mock adapter")
     collect.add_argument("--database", type=Path, default=Path("netops.db"))
     collect.add_argument("--max-workers", type=int, default=4)
     collect.add_argument("--json", action="store_true", dest="as_json")
@@ -71,7 +78,8 @@ def build_parser() -> argparse.ArgumentParser:
     rollback.add_argument("--database", type=Path, default=Path("netops.db"))
     rollback.add_argument("--apply", action="store_true")
     rollback.add_argument("--inventory", type=Path)
-    rollback.add_argument("--mock-fixture", type=Path)
+    rollback.add_argument("--transport", default="mock", help="registered adapter name (default: mock)")
+    rollback.add_argument("--fixture", "--mock-fixture", type=Path, dest="fixture")
     rollback.add_argument("--json", action="store_true", dest="as_json")
     rollback.set_defaults(handler=_config_rollback)
     audit = config_commands.add_parser("audit", help="lint and drift-check the latest fleet snapshots")
@@ -179,9 +187,24 @@ def _credentials_check(args: argparse.Namespace) -> int:
     return 0 if result["ready"] else 1
 
 
+def _transports_list(args: argparse.Namespace) -> int:
+    adapters = default_transport_registry().describe()
+    payload = {"count": len(adapters), "transports": adapters}
+    if args.as_json:
+        _json(payload)
+    else:
+        for adapter in adapters:
+            capabilities = ", ".join(adapter["capabilities"])
+            mode = "offline" if adapter["offline"] else "external"
+            print(f"{adapter['name']}: {capabilities} ({mode})")
+    return 0
+
+
 def _config_collect(args: argparse.Namespace) -> int:
     inventory = load_inventory(args.inventory)
-    factory = MockTransportFactory(args.mock_fixture)
+    factory = default_transport_registry().create(
+        args.transport, TransportCapability.COLLECT_CONFIG, fixture=args.fixture
+    )
     store = SnapshotStore(args.database)
     execution = store.start_execution(
         "config-collect",
@@ -232,10 +255,12 @@ def _config_rollback(args: argparse.Namespace) -> int:
     inventory = None
     factory = None
     if args.apply:
-        if args.inventory is None or args.mock_fixture is None:
-            raise ValidationError("--apply requires --inventory and --mock-fixture")
+        if args.inventory is None or args.fixture is None:
+            raise ValidationError("--apply requires --inventory and --fixture")
         inventory = load_inventory(args.inventory)
-        factory = MockTransportFactory(args.mock_fixture)
+        factory = default_transport_registry().create(
+            args.transport, TransportCapability.REPLACE_CONFIG, fixture=args.fixture
+        )
     store = SnapshotStore(args.database)
     execution = None
     if args.apply:
