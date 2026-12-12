@@ -3,7 +3,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from netops.config import build_remediation_plan, compare_configs, lint_config, normalize_config
+from netops.config import (
+    build_remediation_plan,
+    compare_configs,
+    lint_config,
+    normalize_config,
+    verify_remediation_plan,
+)
 from netops.config.rollback import build_rollback_plan, execute_rollback
 from netops.models import AnalysisResult, CollectionResult, Inventory, ValidationError, Vendor
 from netops.store import Snapshot, SnapshotStore, StoredAnalysis
@@ -81,6 +87,35 @@ def remediation_snapshot(
         data={"plan": plan},
     )
     return _save_analysis(store, snapshot, result)
+
+
+def verify_remediation_analysis(
+    store: SnapshotStore,
+    analysis_id: int,
+    current_running_path: str | Path,
+    golden_path: str | Path,
+) -> dict:
+    analysis = store.get_analysis(analysis_id)
+    if analysis is None:
+        raise ValidationError(f"analysis {analysis_id} not found")
+    if analysis.kind != "remediation-plan":
+        raise ValidationError(f"analysis {analysis_id} is not a remediation plan")
+    snapshot = store.get(analysis.snapshot_id)
+    if snapshot is None:
+        raise ValidationError(f"source snapshot {analysis.snapshot_id} not found")
+    try:
+        current_running = Path(current_running_path).read_text(encoding="utf-8")
+        golden = Path(golden_path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValidationError(f"cannot read verification input: {exc}") from exc
+    plan = analysis.result.get("data", {}).get("plan")
+    if not isinstance(plan, dict):
+        raise ValidationError(f"analysis {analysis_id} does not contain a remediation plan")
+    return {
+        "analysis_id": analysis.id,
+        "snapshot_id": snapshot.id,
+        **verify_remediation_plan(plan, snapshot.config, current_running, golden),
+    }
 
 
 def rollback_snapshots(

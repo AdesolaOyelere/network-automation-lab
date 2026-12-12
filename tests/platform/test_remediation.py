@@ -1,6 +1,7 @@
 import hashlib
+from copy import deepcopy
 
-from netops.config import build_remediation_plan
+from netops.config import build_remediation_plan, verify_remediation_plan
 
 
 def test_plan_proposes_minimal_commands_with_hash_preconditions():
@@ -34,3 +35,18 @@ def test_junos_plan_uses_delete_then_set_for_replacement():
         "set system host-name edge-old\n",
     )
     assert plan["actions"][0]["commands"] == ["delete system host-name edge-old", "set system host-name edge-1"]
+
+
+def test_verification_detects_stale_state_changed_baseline_and_tampering():
+    running = "hostname old\n"
+    golden = "hostname approved\n"
+    plan = build_remediation_plan("ios", golden, running)
+    assert verify_remediation_plan(plan, running, running, golden)["valid"]
+    stale = verify_remediation_plan(plan, running, "hostname newer\n", golden)
+    assert not stale["valid"] and not stale["checks"]["running_state_current"]
+    changed = verify_remediation_plan(plan, running, running, "hostname other\n")
+    assert not changed["valid"] and not changed["checks"]["golden_baseline_current"]
+    tampered = deepcopy(plan)
+    tampered["actions"][0]["commands"] = ["erase startup-config"]
+    result = verify_remediation_plan(tampered, running, running, golden)
+    assert not result["valid"] and not result["checks"]["plan_untampered"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 
 from netops.config.drift import compare_configs
 from netops.models import Vendor
@@ -33,6 +34,29 @@ def build_remediation_plan(vendor: str | Vendor, golden: str, running: str) -> d
             "method": "collect-and-recompare",
             "success_condition": "zero drift findings against the same golden SHA-256",
         },
+    }
+
+
+def verify_remediation_plan(plan: dict, planned_running: str, current_running: str, golden: str) -> dict:
+    """Verify plan integrity and reject stale running or golden configuration."""
+    vendor = plan.get("vendor", "")
+    expected = build_remediation_plan(vendor, golden, planned_running)
+    preconditions = plan.get("preconditions", {})
+    checks = {
+        "schema_supported": plan.get("schema") == "netops-remediation-v1",
+        "plan_untampered": hmac.compare_digest(_canonical(plan), _canonical(expected)),
+        "running_state_current": hmac.compare_digest(
+            str(preconditions.get("running_sha256", "")), _sha256(current_running)
+        ),
+        "golden_baseline_current": hmac.compare_digest(
+            str(preconditions.get("golden_sha256", "")), _sha256(golden)
+        ),
+    }
+    return {
+        "valid": all(checks.values()),
+        "checks": checks,
+        "plan_status": plan.get("status"),
+        "actions": len(plan.get("actions", [])),
     }
 
 
@@ -88,3 +112,9 @@ def _replace_commands(vendor: str, actual: str, expected: str) -> list[str]:
 
 def _sha256(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _canonical(value: dict) -> bytes:
+    import json
+
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()

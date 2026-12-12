@@ -22,6 +22,7 @@ from netops.services import (
     normalize_snapshot,
     remediation_snapshot,
     rollback_snapshots,
+    verify_remediation_analysis,
 )
 from netops.store import SnapshotStore
 from netops.transports import TransportCapability, default_transport_registry
@@ -77,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_arguments(remediate)
     remediate.add_argument("--golden", type=Path, required=True)
     remediate.set_defaults(handler=_config_remediate)
+    verify_remediation = config_commands.add_parser(
+        "verify-remediation", help="verify plan integrity and configuration preconditions"
+    )
+    verify_remediation.add_argument("--analysis", type=int, required=True)
+    verify_remediation.add_argument("--running", type=Path, required=True)
+    verify_remediation.add_argument("--golden", type=Path, required=True)
+    verify_remediation.add_argument("--database", type=Path, default=Path("netops.db"))
+    verify_remediation.add_argument("--json", action="store_true", dest="as_json")
+    verify_remediation.set_defaults(handler=_config_verify_remediation)
     rollback = config_commands.add_parser("rollback", help="preview or apply a snapshot rollback")
     rollback.add_argument("--current-snapshot", type=int, required=True)
     rollback.add_argument("--target-snapshot", type=int, required=True)
@@ -260,6 +270,19 @@ def _config_remediate(args: argparse.Namespace) -> int:
     analysis = remediation_snapshot(SnapshotStore(args.database), args.snapshot, args.golden, args.vendor)
     _print_analysis(analysis.to_dict(), as_json=args.as_json)
     return 0 if analysis.passed else 1
+
+
+def _config_verify_remediation(args: argparse.Namespace) -> int:
+    result = verify_remediation_analysis(
+        SnapshotStore(args.database), args.analysis, args.running, args.golden
+    )
+    if args.as_json:
+        _json(result)
+    else:
+        print(f"remediation plan: {'VALID' if result['valid'] else 'INVALID'}")
+        for name, passed in result["checks"].items():
+            print(f"  {name}: {'PASS' if passed else 'FAIL'}")
+    return 0 if result["valid"] else 1
 
 
 def _config_rollback(args: argparse.Namespace) -> int:

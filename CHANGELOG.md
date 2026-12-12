@@ -3,6 +3,13 @@
 All notable platform changes are recorded here. The 24-project automation catalog
 predates the unified package and remains documented in `PROJECTS.md`.
 
+## 0.15.0
+
+- Added persisted remediation-plan verification that rejects tampered commands, stale
+  running state, changed golden baselines, and unsupported plan schemas.
+- Added `netops config verify-remediation` with stable per-precondition results and
+  CI-friendly exit codes.
+
 ## 0.14.0
 
 - Added deterministic IOS, EOS, and Junos remediation plans derived from explained drift.

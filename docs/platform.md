@@ -45,6 +45,8 @@ human-readable or JSON CLI output and analysis history
   context-aware golden-config drift detection, operational impact explanations, and
   approval-oriented remediation and snapshot-based rollback planning. Remediation
   output is a proposal with hash preconditions; it is never applied by that command.
+  Verification recomputes stored proposals and checks fresh running and golden hashes
+  before they can be treated as current.
 - `store.py` owns ordered SQLite schema migrations plus snapshot and analysis
   persistence. Snapshots retain vendor/platform metadata for later analysis, while
   execution records preserve requests and terminal results for operational audit.

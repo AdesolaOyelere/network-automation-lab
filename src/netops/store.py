@@ -287,6 +287,18 @@ class SnapshotStore:
             rows = connection.execute(query, parameters).fetchall()
         return [StoredAnalysis(row[0], row[1], row[2], row[3], bool(row[4]), json.loads(row[5])) for row in rows]
 
+    def get_analysis(self, analysis_id: int) -> StoredAnalysis | None:
+        self.initialize()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT id, snapshot_id, kind, created_at, passed, result_json
+                   FROM analyses WHERE id = ?""",
+                (analysis_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return StoredAnalysis(row[0], row[1], row[2], row[3], bool(row[4]), json.loads(row[5]))
+
     def start_execution(self, operation: str, request: dict) -> StoredExecution:
         self.initialize()
         timestamp = datetime.now(UTC).isoformat()

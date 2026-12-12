@@ -193,3 +193,25 @@ def test_remediation_cli_persists_plan_and_signals_manual_review(tmp_path, capsy
     assert payload["kind"] == "remediation-plan"
     assert payload["result"]["data"]["plan"]["status"] == "manual-review"
     assert SnapshotStore(database).list_analyses(snapshot_id=snapshot.id)[0].kind == "remediation-plan"
+
+
+def test_verify_remediation_cli_rejects_stale_running_state(tmp_path, capsys):
+    database = tmp_path / "netops.db"
+    store = SnapshotStore(database)
+    running_text = "hostname old\n"
+    snapshot = store.save("old", running_text, vendor="ios", platform="iosxe")
+    golden = tmp_path / "golden.cfg"
+    golden.write_text("hostname approved\n")
+    assert main(["config", "remediate", "--snapshot", str(snapshot.id), "--golden", str(golden),
+                 "--database", str(database), "--json"]) == 0
+    analysis_id = json.loads(capsys.readouterr().out)["id"]
+    running = tmp_path / "running.cfg"
+    running.write_text(running_text)
+    arguments = ["config", "verify-remediation", "--analysis", str(analysis_id), "--running", str(running),
+                 "--golden", str(golden), "--database", str(database), "--json"]
+    assert main(arguments) == 0
+    assert json.loads(capsys.readouterr().out)["valid"]
+    running.write_text("hostname changed-after-plan\n")
+    assert main(arguments) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert not result["checks"]["running_state_current"]
